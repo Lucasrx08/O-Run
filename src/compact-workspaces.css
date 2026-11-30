@@ -146,3 +146,15 @@
  .app.screen-workspace .main-content,.app.screen-workspace .main-content>.page-enter{overflow:auto}
  .app.screen-workspace .main-content>.page-enter{flex:1 0 auto}
 }
+
+.share-content{display:grid;justify-items:center;text-align:center;gap:12px;overflow-wrap:anywhere}
+.share-content img{height:auto}
+.share-content p{margin:0}
+.app .hub-pages .viewport-grid{justify-content:center}
+.stations-settings .settings-sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:5px;background:#eae5de;padding:5px;border-radius:14px;margin:12px 0}
+.settings-sections button{border:0;background:transparent;border-radius:10px;min-height:44px;padding:6px;color:#51483e;font:inherit;font-weight:700}
+.settings-sections button[aria-selected=true]{background:#333;color:white}
+.stations-settings #settings-panel{min-width:0}
+.stations-settings .station-choice{min-height:0;padding:clamp(12px,2vw,24px);align-items:center;text-align:center}
+.stations-settings .station-choice-icon,.stations-settings button svg,.lesson-card-actions svg{flex-shrink:0}
+@media(max-width:600px){.stations-settings .settings-sections{grid-template-columns:repeat(3,minmax(0,1fr))}.settings-sections button{font-size:13px}.stations-settings .station-options{gap:6px}.stations-settings .station-choice{align-items:start;text-align:left}}

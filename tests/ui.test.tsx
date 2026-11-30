@@ -132,9 +132,10 @@ it('enregistre un barème balises seules puis temps seul en minutes et secondes'
 });
 it('propose les trois rôles de terrain et conserve le mode mono-appareil',async()=>{
  await prepared();render(<Provider><App/></Provider>);await openBoard();fireEvent.click(screen.getByRole('button',{name:'Réglages'}));
- await screen.findByRole('heading',{name:/Mon poste/});expect(screen.getByRole('button',{name:/Correction · C/})).toBeTruthy();
+ await screen.findByRole('heading',{name:/Réglages/});expect(screen.getByRole('button',{name:/Correction · C/})).toBeTruthy();
  expect(screen.getByRole('button',{name:/Tablette A/})).toBeTruthy();expect(screen.getByRole('button',{name:/Tablette B/})).toBeTruthy();
  expect(screen.queryByText('Données & documentation')).toBeNull();
+ fireEvent.click(screen.getByRole('tab',{name:'Transferts'}));
  expect(screen.getByText('Transfert par fichier (secours AirDrop)')).toBeTruthy();
 });
 
