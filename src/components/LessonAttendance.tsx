@@ -13,7 +13,7 @@ export function AttendanceList({pupils,value,onChange,locked,disabled=false}:{pu
  <div className="attendance-counts"><span data-status="present">{ordered.length-absent-dispensed} présents</span><span data-status="dispensed">{dispensed} dispensés</span><span data-status="absent">{absent} absents</span></div>
  <p className="attendance-hint">Touchez un élève : présent → dispensé → absent → présent.</p>
  <div className="attendance-grid">{ordered.map(p=>{
-  const status=value[p.id]||'present',label=status==='dispensed'?'Dispensé':status==='absent'?'Absent':'Présent',fixed=!!locked?.(p.id);
+  const status=p.id in value?value[p.id]:'present',label=status==='dispensed'?'Dispensé':status==='absent'?'Absent':'Présent',fixed=!!locked?.(p.id);
   const Icon=fixed?LockKeyhole:status==='dispensed'?Minus:status==='absent'?X:Check;
   return <button type="button" key={p.id} className="attendance-tile" data-status={status} disabled={disabled||fixed} aria-label={p.firstName+' '+p.lastName+' · '+label+(fixed?' · Activité enregistrée':'')} onClick={()=>{const next={...value};if(status==='present')next[p.id]='dispensed';else if(status==='dispensed')next[p.id]='absent';else delete next[p.id];onChange(next);}}>
   <span className="attendance-name">{p.firstName} {p.lastName}</span><span className="attendance-status"><Icon size={15} aria-hidden="true"/>{label}</span>{fixed&&<small>Activité enregistrée</small>}
