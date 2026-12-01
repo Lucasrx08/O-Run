@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {createClass,addClassStudents,createLesson} from '../src/domain/classroom';
 import {emptyData} from '../src/domain/demo';
 import {apply,elapsed,parseTime} from '../src/domain/engine';
-import {alphabeticalStudents,splitAlphabetical,createSessionPack,importSessionPack,exportTimes,mergeTimes} from '../src/domain/offline';
+import {validateSessionPack,alphabeticalStudents,splitAlphabetical,createSessionPack,importSessionPack,exportTimes,mergeTimes} from '../src/domain/offline';
 import type {Data,OfflineConfig,Student} from '../src/domain/types';
 import {openTimes,sealTimes} from '../src/services/offlineTransfer';
 
@@ -126,4 +126,17 @@ it('conserve les numéros de la liste initiale sur B seul puis après ajout de A
  for(const id of groups.B)expect(numbers[id]).toBe(data.students.findIndex(p=>p.id===id)+1);
  const ab=importSessionPack(b.data,createSessionPack(data,session.id,'A',groups.A,transferKey),b.config);
  data.students.forEach((p,i)=>expect(ab.data.sessions[0].classNumbers![p.id]).toBe(i+1));
+});
+
+it('conserve le numéro 24 après trois absences et le transmet à la tablette B',async()=>{
+ const {createClass,addClassStudents,createLesson}=await import('../src/domain/classroom');
+ const {emptyData}=await import('../src/domain/demo');
+ const name='Classe entière';
+ const pupils=Array.from({length:24},(_,i)=>({id:'s'+(i+1),firstName:'Élève',lastName:String(i+1).padStart(2,'0'),className:name}));
+ const d=addClassStudents(createClass(emptyData(),name),name,pupils);
+ const {data,session}=createLesson(d,name,'CO','2026-12-01',undefined,undefined,{cards:5,controls:4,correctionModel:'cards-4',attendance:{s1:'absent',s3:'dispensed',s6:'absent'}});
+ expect(session.studentIds).toHaveLength(21);
+ expect(session.classNumbers?.s24).toBe(24);
+ const pack=createSessionPack(data,session.id,'B',['s24'],'ab'.repeat(32));
+ expect(validateSessionPack(pack).session.classNumbers).toEqual({s24:24});
 });

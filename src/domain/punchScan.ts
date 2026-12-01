@@ -5,7 +5,9 @@ export const punchReferences=references as Point[][][];
 export const sixRealReferences=realReferences as Point[][][];
 export const beaconNumbers=[[49,57,64,66,67,65],[35,58,47,39,55,68],[34,69,40,56,59,46],[71,41,63,36,60,45],[37,70,32,48,72,44],[62,33,31,38,50,61]];
 export const threeBeaconNumbers=[[49, 57, 64], [65, 66, 67], [35, 47, 58], [39, 55, 68], [34, 69, 40], [46, 59, 56], [41, 63, 71], [36, 45, 60], [32, 48, 37], [72, 70, 44], [33, 31, 62], [38, 50, 61]];
-export const threeReferences=threeBeaconNumbers.map(row=>row.map(n=>{const i=beaconNumbers.findIndex(r=>r.includes(n));return sixRealReferences[i][beaconNumbers[i].indexOf(n)];}));
+export const fourBeaconNumbers=[[49,39,32,58],[45,40,34,62],[55,61,35,44],[50,38,59,31],[46,55,65,64]];
+const referencesFor=(rows:number[][])=>rows.map(row=>row.map(n=>{const i=beaconNumbers.findIndex(r=>r.includes(n));return sixRealReferences[i][beaconNumbers[i].indexOf(n)];}));
+export const threeReferences=referencesFor(threeBeaconNumbers),fourReferences=referencesFor(fourBeaconNumbers);
 const distance=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function normalize(points:Point[]){const cx=points.reduce((n,p)=>n+p[0],0)/points.length,cy=points.reduce((n,p)=>n+p[1],0)/points.length;const scale=Math.sqrt(points.reduce((n,p)=>n+(p[0]-cx)**2+(p[1]-cy)**2,0)/points.length)||1;return points.map(p=>[(p[0]-cx)/scale,(p[1]-cy)/scale] as Point);}
 /** Translation, size and rotation invariant; never treats missing holes as a fault. */

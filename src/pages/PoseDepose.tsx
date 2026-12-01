@@ -1,4 +1,4 @@
-import {beaconNumbers,threeBeaconNumbers} from '../domain/punchScan';
+import {beaconNumbers,threeBeaconNumbers,fourBeaconNumbers} from '../domain/punchScan';
 import {idoceoColors} from '../domain/rankingViews';
 import {poseDeposeLevel} from '../domain/poseDepose';
 import {PoseDeposeReview} from './PoseDeposeReview';
@@ -19,8 +19,8 @@ export function PoseDepose({session,className}:{session:Session;className:string
  const s=useStore(),[view,setView]=useState<'pose'|'verification'|'bilan'|'ranking'>('pose'),[students,setStudents]=useState<string[]>([]),[beacons,setBeacons]=useState<number[]>([]),[busy,setBusy]=useState(false),[replace,setReplace]=useState(false),[edit,setEdit]=useState<PoseDeposeTask|null>(null),[error,setError]=useState(''),[pupilSearch,setPupilSearch]=useState('');
  const labels=studentLabels(s.data.students),pupils=s.data.students.filter(p=>session.studentIds.includes(p.id)&&p.className===className).sort(comparePoseDeposeStudents),tasks=session.poseDeposeTasks||[];
  const [groupEdit,setGroupEdit]=useState<{original:string[];ids:string[];tasks:PoseDeposeTask[]}|null>(null),[groupError,setGroupError]=useState('');
- const configured=session.courseIds.map(id=>s.data.courses.find(c=>c.id===id)?.correction).map(c=>c&&(c.model==='cards-3'?threeBeaconNumbers:c.model==='cards-6'||c.model==='legacy-6'?beaconNumbers:[])[c.reference-1]);
- const available=configured.length&&configured.every((row):row is number[]=>!!row)?[...new Set([...configured.flat(),...tasks.map(t=>t.beacon)])].sort((a,b)=>a-b):poseDeposeBeacons;
+ const configured=session.courseIds.map(id=>s.data.courses.find(c=>c.id===id)?.correction).map(c=>c&&(c.model==='cards-3'?threeBeaconNumbers:c.model==='cards-4'?fourBeaconNumbers:c.model==='cards-6'||c.model==='legacy-6'?beaconNumbers:[])[c.reference-1]);
+ const available=configured.length&&configured.every((row):row is number[]=>!!row)?[...new Set([...configured.flat()])].sort((a,b)=>a-b):poseDeposeBeacons;
  const savedGroups=poseGroups(session),selectedGroup=savedGroups.find(g=>g.key===poseGroupKey(students));
  const editGroup=async()=>{if(!groupEdit)return;setGroupError('');try{const next=editPoseGroup(session,groupEdit.original,groupEdit.ids,groupEdit.tasks);if(await save(next,`Groupe corrigé · ${names(groupEdit.original)} → ${names(groupEdit.ids)}`)){setStudents([...groupEdit.ids]);setBeacons([]);setGroupEdit(null);s.notify('Groupe modifié. Les balises et les validations sont conservées ; les points sont recalculés.');}}catch(e){setGroupError((e as Error).message);}};
  const names=(ids:string[])=>ids.map(id=>labels.get(id)||'Élève').sort((a,b)=>a.localeCompare(b,'fr',{sensitivity:'base',numeric:true})).join(' + ');

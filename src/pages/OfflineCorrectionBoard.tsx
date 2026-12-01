@@ -4,7 +4,7 @@ import {ViewportGrid} from '../components/ViewportPages';
 import {useState,type CSSProperties} from 'react';
 import {Check,CheckCircle2,Clock3,Map,Search,Users,Pencil} from 'lucide-react';
 import {useStore} from '../store';
-import {alphabeticalStudents} from '../domain/offline';
+import {alphabeticalStudents,teacherNumbers} from '../domain/offline';
 import {elapsed,formatTime,parseTime,studentLabels} from '../domain/engine';
 import {uid,type Course,type Session} from '../domain/types';
 import {now} from '../services/clock';
@@ -14,6 +14,7 @@ import {Dialog} from '../components/ui';
 export function OfflineCorrectionBoard({session}:{session:Session}){
  const s=useStore(),labels=studentLabels(s.data.students);
  const students=alphabeticalStudents(s.data,session.id);
+ const numbers=teacherNumbers(s.data,session,session.className??students[0]?.className??'');
  const courses=session.courseIds.map(id=>s.data.courses.find(c=>c.id===id)).filter((c):c is Course=>!!c);
  const [search,setSearch]=useState(''),[studentId,setStudentId]=useState('');
  const [queueView,setQueueView]=useState<'pending'|'corrected'|'all'>('pending'),[manual,setManual]=useState(false);
@@ -36,7 +37,7 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
  const hasPending=(sid:string)=>cardsFor(sid).some(c=>!corrected.has(`${sid}:${c.id}`));
  const pendingCount=students.filter(p=>hasPending(p.id)).length;
  const completeCount=students.filter(p=>isComplete(p.id)).length;
- const displayed=students.filter(p=>labels.get(p.id)?.toLowerCase().includes(search.toLowerCase())&&
+ const displayed=students.filter(p=>(labels.get(p.id)?.toLowerCase().includes(search.toLowerCase())||String(numbers[p.id])===search.trim())&&
   (queueView==='pending'?hasPending(p.id)||(manual&&cardsFor(p.id).length===0):queueView==='corrected'?isComplete(p.id):manual||cardsFor(p.id).length>0));
  const currentErrors=(course:Course)=>drafts[course.id]??byCard(studentId,course.id)?.errors??byRun(studentId,course.id)?.errors??null;
  const choose=(id:string)=>{setScanCourse(null);setStudentId(id);setDrafts({});setTouched([]);setTimeDrafts({});setTimeTouched([]);};
@@ -71,7 +72,7 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
   <h2 className="sr-only">Correction par élève</h2>
   <div className="c-correction-toolbar"><span><Users size={18}/>{students.length} élèves <small>{corrected.size} cartons corrigés</small></span>
    <div className="c-correction-filters" role="tablist" aria-label="Statut des corrections">{([['pending','À corriger',pendingCount],['corrected','Corrigés',completeCount],['all','Tous',students.filter(p=>cardsFor(p.id).length).length]] as const).map(([id,name,count])=><button type="button" role="tab" key={id} aria-selected={queueView===id} className={queueView===id?'active':''} onClick={()=>setQueueView(id)}>{name} <span>{count}</span></button>)}</div>
-   <label className="search"><Search size={17}/><input aria-label="Rechercher un élève à corriger" placeholder="Un prénom…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
+   <label className="search"><Search size={17}/><input aria-label="Rechercher un élève à corriger" placeholder="Prénom ou numéro…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
   {!runs.length&&!corrections.length&&!manual&&<div className="c-pending-hint">Les chronos A / B ne sont pas encore arrivés. Scannez-les pour faire apparaître les passages, ou indiquez manuellement les cartes réellement effectuées. <button type="button" className="button" onClick={()=>setManual(true)}>Corriger un carton avant transfert</button></div>}
   {runs.length>0&&!manual&&<button type="button" className="text-button c-manual-toggle" onClick={()=>setManual(true)}>Corriger un carton avant réception de son chrono</button>}
   {manual&&<button type="button" className="text-button c-manual-toggle" onClick={()=>setManual(false)}>Afficher seulement les passages chronométrés</button>}
@@ -80,12 +81,12 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
    return <button type="button" key={p.id} className={done===cards.length&&cards.length?'c-student-tile complete':'c-student-tile'} onClick={()=>choose(p.id)}
     aria-label={`Corriger ${labels.get(p.id)}`}>
     <span className="c-student-check">{done?<Check size={15}/>:<span/>}</span>
-    <strong>{labels.get(p.id)}</strong>
+    <strong><small>N° {numbers[p.id]}</small> {labels.get(p.id)}</strong>
     <span className="c-student-progress">{cards.length?`${done} / ${cards.length} carte(s)`:'Choisir les cartes'} <span><Map size={14}/></span></span>
    </button>;
   })}</ViewportGrid>
-  {chosen&&<Dialog wide title={`Cartons · ${labels.get(chosen.id)}`} onClose={()=>choose('')}>
-   {scanCourse?<PunchScanner initialModel={courses.find(c=>c.id===scanCourse)?.correction?.model==='cards-3'?'cards-3':courses.find(c=>c.id===scanCourse)?.correction?.model==='legacy-6'?'legacy-6':'cards-6'} initialReference={referenceForCourse(courses.find(c=>c.id===scanCourse)!)} onCancel={()=>setScanCourse(null)} onApply={count=>{selectErrors(scanCourse,count);setScanCourse(null);}}/>:<div className="c-student-sheet"><p>Indiquez les <b>balises fausses</b> uniquement sur les cartes récupérées. Vous pouvez corriger plusieurs cartes avant d’enregistrer.</p>
+  {chosen&&<Dialog wide title={`Cartons · ${labels.get(chosen.id)} · N° ${numbers[chosen.id]}`} onClose={()=>choose('')}>
+   {scanCourse?<PunchScanner initialModel={courses.find(c=>c.id===scanCourse)?.correction?.model??'cards-6'} initialReference={referenceForCourse(courses.find(c=>c.id===scanCourse)!)} onCancel={()=>setScanCourse(null)} onApply={count=>{selectErrors(scanCourse,count);setScanCourse(null);}}/>:<div className="c-student-sheet"><p>Indiquez les <b>balises fausses</b> uniquement sur les cartes récupérées. Vous pouvez corriger plusieurs cartes avant d’enregistrer.</p>
     {manual&&<div className="c-attempt-picker"><span>Cartes réellement effectuées</span><div>{courses.map(course=>{const received=runs.some(r=>r.studentId===chosen.id&&r.courseId===course.id)||corrections.some(c=>c.studentId===chosen.id&&c.courseId===course.id);const picked=cardsFor(chosen.id).some(c=>c.id===course.id);return <button type="button" key={course.id} aria-pressed={picked} disabled={received} className={picked?'active':''} onClick={()=>setManualSelections(old=>{const current=old[chosen.id]||[];return {...old,[chosen.id]:current.includes(course.id)?current.filter(id=>id!==course.id):[...current,course.id]};})}><span style={{background:course.color}}/>{course.name}{picked?' ✓':''}</button>;})}</div></div>}
     {!cardsFor(chosen.id).length&&<div className="c-pending-hint">Aucun parcours déclaré pour cet élève. {manual?'Sélectionnez ci-dessus la ou les cartes de son carton.':'Importez ses chronos ou activez la correction manuelle.'}</div>}
     <div className="c-sheet-grid">{cardsFor(chosen.id).map(course=>{

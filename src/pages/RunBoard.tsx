@@ -10,12 +10,12 @@ import {Dialog,Empty} from '../components/ui';
 import {RunRecovery} from './RunRecovery';
 import {QRShowDialog} from '../components/QRTransfer';
 import {encodeTimingQR} from '../services/qrTransfer';
-import {classNumbers,exportTimes} from '../domain/offline';
+import {teacherNumbers,exportTimes} from '../domain/offline';
 import {sealTimes,shareOrDownload} from '../services/offlineTransfer';
 
 export function RunBoard({session,className,kiosk=false}:{session:Session;className:string;kiosk?:boolean}){
  const s=useStore(),time=useNow(),pupils=lessonStudents(s.data,session,className).filter(p=>(!['A','B','AB'].includes(s.offline?.post||''))||s.offline!.sessionId!==session.id||s.offline!.studentIds.includes(p.id)),labels=studentLabels(s.data.students);
- const numbers=session.classNumbers??(s.offline?.sessionId===session.id&&['A','B','AB'].includes(s.offline.post)?{}:classNumbers(s.data,className));
+ const numbers=s.offline?.sessionId===session.id&&['A','B','AB'].includes(s.offline.post)?session.classNumbers??{}:teacherNumbers(s.data,session,className);
  const courses=session.courseIds.map(id=>s.data.courses.find(c=>c.id===id)).filter((c):c is Course=>!!c);
  const workMode=s.offline?.sessionId===session.id&&['A','B','AB'].includes(s.offline.post)?'complet':s.role==='arrival'?'arrivals':s.role==='departure'?'departures':s.mode;
  const completed=(id:string)=>new Set(s.data.runs.filter(r=>r.studentId===id&&r.sessionId===session.id&&r.end!==undefined).map(r=>r.courseId));

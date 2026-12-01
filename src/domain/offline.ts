@@ -11,6 +11,10 @@ const unique=(values:string[])=>new Set(values).size===values.length;
 export function classNumbers(data:Data,name:string){
  return Object.fromEntries(data.students.filter(p=>p.className===name).map((p,i)=>[p.id,i+1]));
 }
+/** Le poste enseignant possède la liste entière, même si la leçon exclut des absents. */
+export function teacherNumbers(data:Data,session:Session,name:string){
+ return {...session.classNumbers,...classNumbers(data,name)};
+}
 export function alphabeticalStudents(data:Data,sessionId:string):Student[]{
  const session=data.sessions.find(s=>s.id===sessionId);
  if(!session)throw new Error('Leçon introuvable.');
@@ -42,7 +46,7 @@ export function planLessonDevices(data:Data,sessionId:string,mode:1|2|3,selected
  if(mode===3&&(!groups.A.length||!groups.B.length))throw new Error('La répartition doit contenir des élèves dans chaque groupe.');
  const key=mode===1?session.deviceKey:session.deviceKey||(newKey?newKey():crypto.randomUUID().replace(/-/g,'').repeat(2));
  if(mode>1&&(!key||!/^([a-f0-9]{64})$/.test(key)))throw new Error('Clé de transfert invalide.');
- const updated:Session={...session,classNumbers:session.classNumbers??classNumbers(data,session.className??data.students.find(p=>all.includes(p.id))?.className??''),deviceMode:mode,deviceKey:key,deviceGroupA:groups.A,deviceGroupB:groups.B};
+ const updated:Session={...session,classNumbers:teacherNumbers(data,session,session.className??data.students.find(p=>all.includes(p.id))?.className??''),deviceMode:mode,deviceKey:key,deviceGroupA:groups.A,deviceGroupB:groups.B};
  return {data:{...data,sessions:data.sessions.map(s=>s.id===sessionId?updated:s)},
   config:mode===1?{post:'solo',sessionId,studentIds:[]}:
    {post:'C',sessionId,studentIds:all,groupA:groups.A,groupB:groups.B,devices:mode,transferKey:key,importedPosts:[]}};
@@ -52,8 +56,9 @@ export function createSessionPack(data:Data,sessionId:string,post:'A'|'B',studen
  if(!session||!sequence||!studentIds.length||!transferKey||!unique(studentIds)||studentIds.some(id=>!session.studentIds.includes(id)))throw new Error('Préparation de séance invalide.');
  const courses=session.courseIds.map(id=>data.courses.find(c=>c.id===id));
  if(courses.some(c=>!c))throw new Error('Carte introuvable dans la séance.');
+ const numbers=teacherNumbers(data,session,session.className??sequence.classes[0]);
  return {kind:'orun-session-v1',post,sessionId,createdAt:Date.now(),transferKey,
-  session:{...session,classNumbers:Object.fromEntries(studentIds.map(id=>[id,(session.classNumbers??classNumbers(data,session.className??sequence.classes[0]))[id]])),poseDeposeTasks:undefined,studentIds:[...studentIds]},sequence:{...sequence,classes:[session.className||sequence.classes[0]]},
+  session:{...session,classNumbers:Object.fromEntries(studentIds.map(id=>[id,numbers[id]])),poseDeposeTasks:undefined,studentIds:[...studentIds]},sequence:{...sequence,classes:[session.className||sequence.classes[0]]},
   // Les iPads de chronométrage n'ont besoin que du prénom et de l'initiale.
   courses:(courses as Course[]).map(({map:_map,...course})=>course),students:studentIds.map(id=>data.students.find(s=>s.id===id)!).filter(Boolean).map(s=>({...s,lastName:s.lastName.charAt(0).toUpperCase()}))};
 }
