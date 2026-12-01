@@ -158,3 +158,6 @@
 .stations-settings .station-choice{min-height:0;padding:clamp(12px,2vw,24px);align-items:center;text-align:center}
 .stations-settings .station-choice-icon,.stations-settings button svg,.lesson-card-actions svg{flex-shrink:0}
 @media(max-width:600px){.stations-settings .settings-sections{grid-template-columns:repeat(3,minmax(0,1fr))}.settings-sections button{font-size:13px}.stations-settings .station-options{gap:6px}.stations-settings .station-choice{align-items:start;text-align:left}}
+
+.app button.active[data-faults][aria-pressed=true]{background:#b42331;color:white;border-color:#911a25;box-shadow:0 2px 0 #791420}
+.app button.active[data-faults="0"][aria-pressed=true]{background:#d6edce;color:#245429;border-color:#70a564;box-shadow:0 2px 0 #649459}
