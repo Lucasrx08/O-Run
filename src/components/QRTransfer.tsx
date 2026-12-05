@@ -25,7 +25,7 @@ export function QRShowDialog({title,frames,onClose}:{title:string;frames:string[
  </div></Dialog>;
 }
 
-export function QRScanDialog({title,kind,onPayload,onClose}:{title:string;kind:'P'|'T';onPayload:(payload:string)=>Promise<void>;onClose:()=>void}){
+export function QRScanDialog({title,kind,onPayload,onClose}:{title:string;kind:QRFrame['kind'];onPayload:(payload:string)=>Promise<void>;onClose:()=>void}){
  const video=useRef<HTMLVideoElement>(null),canvas=useRef<HTMLCanvasElement>(null);
  const [cameraError,setCameraError]=useState(''),[notice,setNotice]=useState('Présentez le QR code devant la caméra.'),[manual,setManual]=useState('');
  const [received,setReceived]=useState(0),[total,setTotal]=useState(1),[busy,setBusy]=useState(false);
@@ -34,7 +34,7 @@ export function QRScanDialog({title,kind,onPayload,onClose}:{title:string;kind:'
   if(processing.current)return;
   let part:QRFrame;
   try{part=parseQRFrame(raw);}catch(e){setNotice((e as Error).message);return;}
-  if(part.kind!==kind){setNotice(kind==='P'?'Scannez un QR de préparation A ou B.':'Scannez le QR des chronos A ou B.');return;}
+  if(part.kind!==kind){setNotice(kind==='C'||kind==='R'?'Utilisez le QR correspondant au poste de correction.':kind==='P'?'Scannez un QR de préparation A ou B.':'Scannez le QR des chronos A ou B.');return;}
   if(total!==1&&part.total!==total){parts.current.clear();setReceived(0);}
   setTotal(part.total);
   if(!parts.current.has(part.index)){parts.current.set(part.index,part.part);setReceived(parts.current.size);}

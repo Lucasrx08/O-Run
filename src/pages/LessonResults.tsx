@@ -1,3 +1,4 @@
+import {CorrectionExchange} from '../components/CorrectionRelay';
 import {PoseDeposeRanking} from './PoseDepose';
 import {referenceForCourse,canScanCourse} from '../domain/correctionModels';
 import {PunchScanner} from '../components/PunchScanner';
@@ -52,7 +53,7 @@ function CourseResults({session,className,correctionOnly=false}:{session:Session
  };
  const scanControls=<div className="results-qr-actions">
   <button className="button primary" type="button" disabled={merging} onClick={()=>setQRScanner(true)}><ScanLine size={19}/>Scanner les chronos A / B</button>
-  <details className="results-transfer-tools"><summary>Transferts / QR</summary><div>{isCentral&&<><button type="button" className="button" onClick={()=>showPreparation('A')}><ScanLine size={17}/>QR Tablette A</button>{(s.offline?.groupB?.length??0)>0&&<button type="button" className="button" onClick={()=>showPreparation('B')}><ScanLine size={17}/>QR Tablette B</button>}</>}<label className="button offline-file-button"><FileUp size={16}/>Importer les chronos (AirDrop)<input className="sr-only" type="file" aria-label="Importer les chronos par fichier" accept=".json,.oruntimes,application/json" onChange={e=>void importTimingFile(e)}/></label></div></details>
+  <details className="results-transfer-tools"><summary>Transferts / QR</summary><div>{isCentral&&<><CorrectionExchange session={session}/><button type="button" className="button" onClick={()=>showPreparation('A')}><ScanLine size={17}/>QR Tablette A</button>{(s.offline?.groupB?.length??0)>0&&<button type="button" className="button" onClick={()=>showPreparation('B')}><ScanLine size={17}/>QR Tablette B</button>}</>}<label className="button offline-file-button"><FileUp size={16}/>Importer les chronos (AirDrop)<input className="sr-only" type="file" aria-label="Importer les chronos par fichier" accept=".json,.oruntimes,application/json" onChange={e=>void importTimingFile(e)}/></label></div></details>
  </div>;
  const qrControl=isCentral&&qrScanner&&<QRScanDialog title="Récupérer les chronos A / B" kind="T" onPayload={async payload=>{
   if(!s.offline)throw new Error('Configurez le poste C.');await importTimings(await decodeTimingQR(payload,s.offline,s.data));

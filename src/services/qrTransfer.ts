@@ -2,7 +2,7 @@ import {compressSync,decompressSync,strToU8,strFromU8} from 'fflate';
 import {exportTimes,validateSessionPack,type SessionPack,type TimesPack} from '../domain/offline';
 import type {Data,OfflineConfig} from '../domain/types';
 
-type Kind='P'|'T';
+type Kind='P'|'T'|'C'|'R';
 export interface QRFrame {kind:Kind;index:number;total:number;part:string;}
 // Une trame courte se lit nettement plus vite avec la caméra d'un iPad.
 // Plusieurs trames défilent automatiquement à l'écran et sont reconstituées côté C.
@@ -11,7 +11,7 @@ const textEncode=(s:string)=>strToU8(s);
 const toB64=(a:Uint8Array)=>btoa(Array.from(a,b=>String.fromCharCode(b)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const fromB64=(s:string)=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 const hexKey=(key:string)=>Uint8Array.from(key.match(/.{2}/g)!.map(pair=>parseInt(pair,16)));
-async function sessionKey(config:OfflineConfig){
+async function sessionKey(config:Pick<OfflineConfig,'transferKey'>){
  if(!config.transferKey||!/^([a-f0-9]{64})$/.test(config.transferKey))throw new Error('Clé de la leçon absente. Préparez le poste C.');
  return crypto.subtle.importKey('raw',hexKey(config.transferKey) as BufferSource,'AES-GCM',false,['encrypt','decrypt']);
 }
@@ -22,7 +22,7 @@ export function createQRFrames(kind:Kind,payload:string):string[]{
  return Array.from({length:count},(_,i)=>`ORUN1|${kind}|${i+1}|${count}|${payload.slice(i*MAX_PART,(i+1)*MAX_PART)}`);
 }
 export function parseQRFrame(raw:string):QRFrame{
- const m=/^ORUN1\|([PT])\|(\d{1,2})\|(\d{1,2})\|([A-Za-z0-9_-]+)$/.exec(raw.trim());
+ const m=/^ORUN1\|([PTCR])\|(\d{1,2})\|(\d{1,2})\|([A-Za-z0-9_-]+)$/.exec(raw.trim());
  if(!m)throw new Error('Ce QR code ne provient pas d’O’Run.');
  const index=Number(m[2]),total=Number(m[3]);
  if(total<1||total>24||index<1||index>total||m[4].length>MAX_PART)throw new Error('QR code incomplet ou invalide.');
@@ -86,4 +86,26 @@ export async function decodeTimingQR(payload:string,config:OfflineConfig,data:Da
    pauses:pauses.map(p=>({start:start+p[0],end:start+p[1]}))};
  });
  return {kind:'orun-times-v1',sessionId:config.sessionId,post:group,createdAt:Date.now(),runs};
+}
+
+export function correctionPrepFrames(pack:SessionPack){
+ return createQRFrames('C',toB64(compressSync(textEncode(JSON.stringify(validateSessionPack(pack))))));
+}
+export type CartonScore=[string,string,number];
+export async function correctionResultFrames(pack:SessionPack,scores:CartonScore[]){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const bytes=compressSync(textEncode(JSON.stringify([pack.sessionId,scores])));
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},await sessionKey(pack),bytes as BufferSource);
+ const combined=new Uint8Array(12+cipher.byteLength);
+ combined.set(iv);combined.set(new Uint8Array(cipher),12);
+ return createQRFrames('R',toB64(combined));
+}
+export async function readCorrectionResults(payload:string,pack:SessionPack):Promise<CartonScore[]>{
+ const bytes=fromB64(payload);
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},await sessionKey(pack),bytes.slice(12));
+ const [sessionId,rows]=JSON.parse(strFromU8(decompressSync(new Uint8Array(plain))));
+ if(sessionId!==pack.sessionId||!Array.isArray(rows)||!rows.every(r=>Array.isArray(r)&&r.length===3&&
+ pack.students.some(p=>p.id===r[0])&&pack.courses.some(c=>c.id===r[1]&&Number.isInteger(r[2])&&r[2]>=0&&r[2]<=c.controls)))
+ throw Error('Cartons incompatibles avec cette leçon ou son appel.');
+ return rows;
 }

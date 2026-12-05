@@ -88,3 +88,17 @@ describe('Préparations et chronos par QR, sans serveur',()=>{
   }
  });
 });
+
+it('transfère les cartons de deux iPads avec les identifiants de classe et protège la leçon',async()=>{
+ const {correctionPrepFrames,correctionResultFrames,readCorrectionResults}=await import('../src/services/qrTransfer');
+ const {lesson,data,config}=prepared(3);
+ const pack=createSessionPack(data,lesson.id,'A',lesson.studentIds,config.transferKey!);
+ const unpack=(frames:string[])=>frames.map(f=>parseQRFrame(f).part).join('');
+ expect(decodePreparationQR(unpack(correctionPrepFrames(pack))).session.classNumbers).toEqual(pack.session.classNumbers);
+ const course=lesson.courseIds[0],p=lesson.studentIds;
+ const first=await correctionResultFrames(pack,[[p[0],course,1],[p[1],course,0]]);
+ const second=await correctionResultFrames(pack,[[p[0],course,1],[p[2],course,2]]);
+ const rows=[...await readCorrectionResults(unpack(first),pack),...await readCorrectionResults(unpack(second),pack)];
+ expect(new Set(rows.map(r=>JSON.stringify(r))).size).toBe(3);
+ await expect(readCorrectionResults(unpack(first),{...pack,transferKey:'cd'.repeat(32)})).rejects.toThrow();
+});

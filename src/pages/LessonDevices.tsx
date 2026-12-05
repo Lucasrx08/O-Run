@@ -1,3 +1,4 @@
+import {CorrectionExchange} from '../components/CorrectionRelay';
 import {useState} from 'react';
 import {ArrowRight,Check,CheckCircle2,Monitor,ScanLine,Tablet,Users} from 'lucide-react';
 import {useStore,configCommand} from '../store';
@@ -51,7 +52,7 @@ export function LessonDevices({session,onContinue}:{session:Session;onContinue:(
     <div className="device-preview-students">{students.filter(x=>split[p].includes(x.id)).map(person=><button type="button" key={person.id} disabled={chosen===2} onClick={()=>setSelectedA(old=>{const a=old??split.A;return p==='A'?a.filter(id=>id!==person.id):[...a,person.id];})}>{person.firstName} {person.lastName.charAt(0)}.{chosen===3&&<ArrowRight size={13}/>}</button>)}</div>
    </section>)}</div>
   </div>}
-  {error&&<p role="alert" className="form-error">{error}</p>}
+  {configured&&<div className="device-actions"><CorrectionExchange session={session}/></div>}{error&&<p role="alert" className="form-error">{error}</p>}
   <div className="device-actions"><button type="button" className="button primary" disabled={busy} onClick={async()=>{if(chosen>1&&configured&&!selectedA){onContinue(chosen);return;}if(await configure())onContinue(chosen);}}><Check size={19}/>{session.poseDepose?'Ouvrir pose-dépose':chosen===1?'Ouvrir ma leçon':configured&&!selectedA?'Ouvrir la correction':'Enregistrer et ouvrir la correction'}</button>
    {chosen>1&&!configured&&<span className="muted compact">Enregistrez ce mode avant d’envoyer les préparations.</span>}</div>
   {chosen>1&&configured&&<section className="device-send">

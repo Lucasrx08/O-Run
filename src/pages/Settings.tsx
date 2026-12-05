@@ -1,3 +1,4 @@
+import {CorrectionRelay} from '../components/CorrectionRelay';
 import {DataSafety} from './DataSafety';
 import {useState,type ChangeEvent} from 'react';
 import {ArrowRight,Camera,Check,Download,KeyRound,Lock,Monitor,Shield,Tablet,Timer,FileUp} from 'lucide-react';
@@ -33,7 +34,7 @@ export function SettingsPage({onManage}:{onManage?:()=>void}){
   <h1>Réglages</h1>
   <div className="settings-sections" role="tablist" aria-label="Rubriques des réglages">{tabs.map(item=><button type="button" role="tab" key={item} aria-selected={tab===item} aria-controls="settings-panel" onClick={()=>setTab(item)}>{item}</button>)}</div>
   <div id="settings-panel" role="tabpanel" aria-label={tab}>
-  {tab==='Appareil'&&<>
+  {tab==='Appareil'&&<><CorrectionRelay/>
   <section className="station-management"><div><strong>Changer de poste ou démarrer une autre leçon</strong><p>Retrouvez vos classes sans effacer les chronos ni les préparations de cet appareil.</p></div><button className="button primary" disabled={busy||s.saving} onClick={()=>void manage()}>Mes classes et leçons</button></section>
   <div className="station-options">
    <button type="button" className={s.offline?.post==='C'?'station-choice active':'station-choice'} onClick={()=>{if(s.offline?.post==='C'){s.setSessionId(s.offline.sessionId);s.go('control');}else{void manage();}}}>
