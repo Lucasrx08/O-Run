@@ -109,6 +109,15 @@ it('poste C : corrige la carte d’un élève avant de recevoir ses chronos',asy
  await waitFor(async()=>expect((await loadWorkspace()).data.offlineCorrections?.some(c=>c.studentId==='a'&&c.courseId===session.courseIds[1]&&c.errors===2)).toBe(true));
  expect((await loadWorkspace()).data.offlineCorrections?.some(c=>c.studentId==='a'&&c.courseId===session.courseIds[2]&&c.errors===0)).toBe(true);
  expect((await loadWorkspace()).data.runs.filter(r=>r.sessionId===session.id)).toHaveLength(0);
+ await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+ fireEvent.click(screen.getByRole('tab',{name:'Classement'}));
+ const ranking=document.querySelector('.viewport-ranking')!;
+ expect(ranking.textContent).toContain('Alice E.');
+ expect(ranking.textContent).toContain('Balises fausses');
+ fireEvent.click(screen.getByRole('tab',{name:'Correction'}));
+ fireEvent.click(screen.getByRole('button',{name:'Corriger Basile E.'}));
+ expect(within(screen.getByRole('dialog')).getByRole('button',{name:'Carte 1'})).toBeTruthy();
+
 });
 
 it('poste C : le chrono reçu se corrige sur la carte de l’élève',async()=>{

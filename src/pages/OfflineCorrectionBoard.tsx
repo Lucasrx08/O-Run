@@ -17,7 +17,8 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
  const numbers=teacherNumbers(s.data,session,session.className??students[0]?.className??'');
  const courses=session.courseIds.map(id=>s.data.courses.find(c=>c.id===id)).filter((c):c is Course=>!!c);
  const [search,setSearch]=useState(''),[studentId,setStudentId]=useState('');
- const [queueView,setQueueView]=useState<'pending'|'corrected'|'all'>('pending'),[manual,setManual]=useState(false);
+ const beforeTransfer=s.data.offlineCorrections?.some(c=>c.sessionId===session.id&&!s.data.runs.some(r=>r.sessionId===session.id&&r.studentId===c.studentId&&r.courseId===c.courseId&&r.end!==undefined))??false;
+ const [queueView,setQueueView]=useState<'pending'|'corrected'|'all'>(beforeTransfer?'all':'pending'),[manual,setManual]=useState(beforeTransfer);
  const [manualSelections,setManualSelections]=useState<Record<string,string[]>>({});
  const [drafts,setDrafts]=useState<Record<string,number>>({}),[touched,setTouched]=useState<string[]>([]);
  const [timeDrafts,setTimeDrafts]=useState<Record<string,string>>({}),[timeTouched,setTimeTouched]=useState<string[]>([]);
@@ -40,7 +41,11 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
  const displayed=students.filter(p=>(labels.get(p.id)?.toLowerCase().includes(search.toLowerCase())||String(numbers[p.id])===search.trim())&&
   (queueView==='pending'?hasPending(p.id)||(manual&&cardsFor(p.id).length===0):queueView==='corrected'?isComplete(p.id):manual||cardsFor(p.id).length>0));
  const currentErrors=(course:Course)=>drafts[course.id]??byCard(studentId,course.id)?.errors??byRun(studentId,course.id)?.errors??0;
- const choose=(id:string)=>{setScanCourse(null);setStudentId(id);setDrafts({});setTouched([]);setTimeDrafts({});setTimeTouched([]);};
+ const [unfinished,setUnfinished]=useState<Record<string,Record<string,number>>>({});
+ const choose=(id:string,saved=false)=>{
+  if(studentId)setUnfinished(old=>({...old,[studentId]:saved?{}:drafts}));
+  const restored=unfinished[id]||{};
+  setScanCourse(null);setStudentId(id);setDrafts(restored);setTouched(Object.keys(restored));setTimeDrafts({});setTimeTouched([]);};
  const selectErrors=(cid:string,count:number)=>{setDrafts(old=>({...old,[cid]:count}));setTouched(old=>old.includes(cid)?old:[...old,cid]);};
  const editTime=(cid:string,initial:string)=>{setTimeDrafts(old=>({...old,[cid]:initial}));setTimeTouched(old=>old.includes(cid)?old:[...old,cid]);};
  const pendingCards=cardsFor(studentId).filter(course=>!corrected.has(`${studentId}:${course.id}`)||touched.includes(course.id)||timeTouched.includes(course.id));
@@ -64,17 +69,17 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
   setBusy(false);
   if(saved){s.notify(`${labels.get(chosen.id)} · ${saved} carte(s) enregistrée(s).`);}
   if(saved===correctionsToSave.length){
-   if(next){const index=displayed.findIndex(p=>p.id===chosen.id);choose(displayed[index+1]?.id??'');}
-   else choose('');
+   if(next){const index=displayed.findIndex(p=>p.id===chosen.id);choose(displayed[index+1]?.id??'',true);}
+   else choose('',true);
   }else{const done=new Set(ids.slice(0,saved));setTouched(old=>old.filter(id=>!done.has(id)));setTimeTouched(old=>old.filter(id=>!done.has(id)));}
  };
  return <section className="c-correction-workspace c-correction-new" aria-label="Correction des cartons par élève">
   <h2 className="sr-only">Correction par élève</h2>
   <div className="c-correction-toolbar"><span><Users size={18}/>{students.length} élèves <small>{corrected.size} cartons corrigés</small></span>
-   <div className="c-correction-filters" role="tablist" aria-label="Statut des corrections">{([['pending','À corriger',pendingCount],['corrected','Corrigés',completeCount],['all','Tous',students.filter(p=>cardsFor(p.id).length).length]] as const).map(([id,name,count])=><button type="button" role="tab" key={id} aria-selected={queueView===id} className={queueView===id?'active':''} onClick={()=>setQueueView(id)}>{name} <span>{count}</span></button>)}</div>
+   <div className="c-correction-filters" role="tablist" aria-label="Statut des corrections">{([['pending','À corriger',pendingCount+(manual?students.filter(p=>!cardsFor(p.id).length).length:0)],['corrected','Corrigés',completeCount],['all','Tous',manual?students.length:students.filter(p=>cardsFor(p.id).length).length]] as const).map(([id,name,count])=><button type="button" role="tab" key={id} aria-selected={queueView===id} className={queueView===id?'active':''} onClick={()=>setQueueView(id)}>{name} <span>{count}</span></button>)}</div>
    <label className="search"><Search size={17}/><input aria-label="Rechercher un élève à corriger" placeholder="Prénom ou numéro…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
-  {!runs.length&&!corrections.length&&!manual&&<div className="c-pending-hint">Les chronos A / B ne sont pas encore arrivés. Scannez-les pour faire apparaître les passages, ou indiquez manuellement les cartes réellement effectuées. <button type="button" className="button" onClick={()=>setManual(true)}>Corriger un carton avant transfert</button></div>}
-  {runs.length>0&&!manual&&<button type="button" className="text-button c-manual-toggle" onClick={()=>setManual(true)}>Corriger un carton avant réception de son chrono</button>}
+  {!runs.length&&!corrections.length&&!manual&&<div className="c-pending-hint">Les chronos A / B ne sont pas encore arrivés. Scannez-les pour faire apparaître les passages, ou indiquez manuellement les cartes réellement effectuées. <button type="button" className="button" onClick={()=>{setManual(true);setQueueView('all');}}>Corriger un carton avant transfert</button></div>}
+  {(runs.length>0||corrections.length>0)&&!manual&&<button type="button" className="text-button c-manual-toggle" onClick={()=>{setManual(true);setQueueView('all');}}>Corriger un carton avant réception de son chrono</button>}
   {manual&&<button type="button" className="text-button c-manual-toggle" onClick={()=>setManual(false)}>Afficher seulement les passages chronométrés</button>}
   <ViewportGrid className="c-pupil-board" overview minWidth={150} maxColumns={7} minTileHeight={76} mobileRowHeight={90} rowHeight={110} label="Pages des cartons">{displayed.map(p=>{
    const cards=cardsFor(p.id),done=cards.filter(c=>corrected.has(`${p.id}:${c.id}`)).length;

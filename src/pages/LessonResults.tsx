@@ -18,7 +18,7 @@ import {CourseTag,Dialog,Empty,Field,LevelBadge} from '../components/ui';
 import {OfflineCorrectionBoard} from './OfflineCorrectionBoard';
 import {QRScanDialog,QRShowDialog} from '../components/QRTransfer';
 import {decodeTimingQR,encodePreparationQR} from '../services/qrTransfer';
-import {createSessionPack} from '../domain/offline';
+import {teacherNumbers,createSessionPack} from '../domain/offline';
 import {openTimes} from '../services/offlineTransfer';
 import * as storage from '../services/storage';
 
@@ -96,13 +96,65 @@ function CourseResults({session,className,correctionOnly=false}:{session:Session
  const save=async(next=false,scannedErrors?:number,scanNext=false)=>{if(!edit||busy)return;let milliseconds:number|undefined;try{if(editTime)milliseconds=parseTime(timeText);}catch(e){s.notify((e as Error).message);return;}setBusy(true);if(await s.command({kind:'correct',id:uid(),at:now(),runId:edit.id,errors:scannedErrors??errors,expectedRevision:edit.revision,milliseconds})){const another=next?profileRows.find(r=>r.id!==edit.id&&r.errors===null&&(!scanNext||canScanCourse(r.courseSnapshot))):null;if(another){choose(another);if(scanNext){setAutoNextScan(true);setPunchScan(true);}}else setEdit(null);}setBusy(false);};
  const card=(r:Run)=><button title={`${labels.get(r.studentId)} · ${r.courseSnapshot.name} · ${formatTime(elapsed(r),true)}`} className={`correction-profile correction-summary ${r.errors===null?'uncorrected':'corrected'}`} key={r.id} aria-label={`Corriger ${labels.get(r.studentId)} · ${r.courseSnapshot.name}`} onClick={()=>choose(r)}><span className="profile-top"><span className="pupil-initial">{s.data.students.find(p=>p.id===r.studentId)?.firstName[0]}</span><span className="profile-state">{r.errors===null?'À CORRIGER':r.errors===0?'SANS FAUTE':'CORRIGÉ'}</span></span><strong className="profile-name">{labels.get(r.studentId)}</strong><span className="profile-course"><i style={{background:r.courseSnapshot.color}}/>{r.courseSnapshot.name}</span><span className="profile-result"><b>{formatTime(elapsed(r),true)}</b><span>{r.errors===null?'Valider les balises':`${r.errors} faute${r.errors>1?'s':''}`}</span></span><span className="profile-foot">{r.errors!==null&&routeBest(r)?<span className="personal-best"><Award size={14}/>Record de la carte</span>:<span>{r.errors===null?'Toucher pour corriger':'Toucher pour ajuster'}</span>}<LevelBadge value={level(r)}/></span></button>;
  const podium=(ranking:ReturnType<typeof rankRoute>)=><div className="podium-grid compact-podium">{ranking.filter(t=>t.rank<=3).slice(0,3).map(t=><div className={`podium-card podium-${t.rank}`} key={t.run.id}><span><Trophy size={16}/>TOP {t.rank}</span><strong>{labels.get(t.run.studentId)}</strong><p>{t.run.errors} balise(s) fausse(s) · {formatTime(elapsed(t.run),true)}</p></div>)}</div>;
- if(isCentral&&!rankingMode)return <div className="results-page page-enter c-results">
-  <div className="results-commandbar"><div className="results-views workspace-switch primary-results-tabs" role="tablist" aria-label="Espace résultats"><button role="tab" aria-selected="true" className="active">Correction</button><button role="tab" aria-selected="false" onClick={()=>setLessonView('rankings')}>Classement</button></div>{scanControls}</div>
-  <div className="c-transfer-status" role="status" aria-label="État des transferts"><span><Check size={16}/>{centralRuns.length} chronos reçus</span><span className={pendingCards.length?'attention':''}>{pendingCards.length} cartons à corriger</span>{pendingTimes.length>0&&<span className="attention">{pendingTimes.length} chronos à recevoir</span>}<span>QR : {s.offline?.importedPosts?.join(' + ')||'aucun'}</span></div>
+ const [faults,setFaults]=useState(true);
+ const waitingForTimes=pendingTimes.length>0||!centralRuns.length;
+ const board=isCentral&&<div key={session.id} style={{display:rankingMode?'none':'contents'}}>
   <OfflineCorrectionBoard session={session}/>
-  {qrControl}{prepControl}
  </div>;
- return <div className="results-page page-enter"><div className="print-banner"><strong>{className}</strong><span>{makeReport().subtitle}</span></div>
+ if(isCentral&&(!rankingMode||faults)){
+  const numbers=teacherNumbers(s.data,session,className);
+  const lessons=scope==='general'?classLessons:[session];
+  const pupils=s.data.students.filter(p=>p.className===className&&(scope==='general'||session.studentIds.includes(p.id)));
+  const scores=new globalThis.Map<string,number>();
+  const keyOf=(item:{sessionId:string;studentId:string;courseId:string})=>JSON.stringify([item.sessionId,item.studentId,item.courseId]);
+  for(const run of classRuns){
+   if(run.end===undefined||run.errors===null)continue;
+   const key=keyOf(run);
+   scores.set(key,Math.min(scores.get(key)??Infinity,run.errors));
+  }
+  for(const carton of s.data.offlineCorrections||[]){
+   const key=keyOf(carton);
+   if(carton.attempt===1&&!scores.has(key))scores.set(key,carton.errors);
+  }
+  const totals=pupils.map(p=>{
+   const counts:number[]=[];
+   for(const lesson of lessons){
+    if(!lesson.studentIds.includes(p.id))continue;
+    for(const courseId of lesson.courseIds){
+     const errors=scores.get(keyOf({sessionId:lesson.id,studentId:p.id,courseId}));
+     if(errors!==undefined)counts.push(errors);
+    }
+   }
+   return {id:p.id,count:counts.length,errors:counts.reduce((sum,n)=>sum+n,0)};
+  }).sort((a,b)=>Number(!a.count)-Number(!b.count)||a.errors-b.errors||numbers[a.id]-numbers[b.id]);
+  let rank=0;
+  const report:ReportSection={title:'Fautes',columns:['Rang','Élève','N°','Cartes corrigées','Balises fausses'],
+   rows:totals.map((t,i)=>{
+    if(!i||t.errors!==totals[i-1].errors)rank=i+1;
+    return [t.count?rank:'—',labels.get(t.id)!,numbers[t.id]??'—',t.count,t.count?t.errors:'—'];
+   })};
+  return <div className={rankingMode?'results-page page-enter':'results-page page-enter c-results'}>
+   <div className="results-commandbar"><div className="results-views workspace-switch primary-results-tabs" role="tablist" aria-label="Espace résultats">
+    <button role="tab" aria-selected={!rankingMode} className={!rankingMode?'active':''} onClick={()=>setLessonView('corrections')}>Correction</button>
+    <button role="tab" aria-selected={rankingMode} className={rankingMode?'active':''} onClick={()=>{setFaults(waitingForTimes);setLessonView('rankings');}}>Classement</button>
+   </div>{scanControls}</div>
+   {!rankingMode&&<div className="c-transfer-status" role="status" aria-label="État des transferts"><span><Check size={16}/>{centralRuns.length} chronos reçus</span><span className={pendingCards.length?'attention':''}>{pendingCards.length} cartons à corriger</span>{pendingTimes.length>0&&<span className="attention">{pendingTimes.length} chronos à recevoir</span>}<span>QR : {s.offline?.importedPosts?.join(' + ')||'aucun'}</span></div>}
+   {board}
+   {rankingMode&&<>
+    <div className="results-filterbar results-ranking-filters">
+     <div className="results-scope" role="tablist" aria-label="Périmètre des classements">
+      <button role="tab" aria-selected={scope==='lesson'} className={scope==='lesson'?'active':''} onClick={()=>setScope('lesson')}>Cette leçon</button>
+      <button role="tab" aria-selected={scope==='general'} className={scope==='general'?'active':''} onClick={()=>setScope('general')}>Toutes les leçons</button>
+     </div>
+     <div className="results-views filter-modes"><button className="active" aria-pressed="true">Fautes</button><button onClick={()=>setFaults(false)}>Classements avec chronos</button></div>
+    </div>
+    <p className="pd-rule">Classement provisoire par nombre croissant de fautes. Seuls les cartons enregistrés comptent.</p>
+    {renderRankingTable(report,'faults')}
+   </>}
+   {qrControl}{prepControl}
+  </div>;
+ }
+ return <div className="results-page page-enter">{board}<div className="print-banner"><strong>{className}</strong><span>{makeReport().subtitle}</span></div>
 <div className="results-commandbar"><div className="results-views workspace-switch primary-results-tabs" role="tablist" aria-label="Espace résultats"><button role="tab" aria-selected={!rankingMode} className={!rankingMode?'active':''} onClick={()=>{setLessonView('corrections');setSearch('');}}>Correction <span>{classRuns.filter(r=>r.sessionId===session.id&&r.end!==undefined&&r.errors===null).length}</span></button><button role="tab" aria-selected={rankingMode} className={rankingMode?'active':''} onClick={()=>{setLessonView('rankings');setSearch('');}}>Classement</button></div>
 
  <div className="list-toolbar"><div className="head-actions">{isCentral&&scanControls}{!rankingMode&&<button className="button history-button" onClick={()=>setHistory(true)}><History size={17}/>Historique des corrections</button>}<button className="button" disabled={!visibleRows.length||busy} onClick={async()=>{setBusy(true);try{await exportResultPDF(makeReport(),`ORun_${scope}_${session.date}.pdf`);}catch(e){s.notify((e as Error).message);}finally{setBusy(false);}}}><FileText size={18}/>PDF</button><button className="button primary" disabled={!visibleRows.length} onClick={()=>setExporting(true)}><Download size={18}/>iDoceo</button></div></div></div>
@@ -110,7 +162,7 @@ function CourseResults({session,className,correctionOnly=false}:{session:Session
  {group==='courses'&&availableCorrectionGroups.length>0&&<div className="results-card-rail" role="group" aria-label="Cartes à corriger"><span className="rail-caption">Cartes</span>{availableCorrectionGroups.map(g=><button type="button" key={g.key} aria-pressed={activeCorrectionKey===g.key} className={activeCorrectionKey===g.key?'active':''} style={{'--card-color':g.course.color} as CSSProperties} onClick={()=>setSelectedCorrectionCard(g.key)}><i aria-hidden="true"/>{g.course.name}<small>{g.runs.filter(inQueue).length}</small></button>)}</div>}
  {group==='students'&&<div className="results-student-toolbar"><label className="search"><Search size={17}/><input aria-label="Rechercher un résultat" placeholder="Rechercher un élève…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>}
  {group==='courses'?availableCorrectionGroups.filter(g=>g.key===activeCorrectionKey).map(g=><section className="route-correction" key={g.key}><div className="route-title"><h2><CourseTag course={g.course}/></h2><span>{g.runs.filter(r=>r.errors===null).length} à corriger · {g.runs.filter(r=>r.errors!==null).length} corrigés</span></div><ViewportGrid key={g.key+queueView} className="correction-grid" overview minWidth={130} maxColumns={7} minTileHeight={64} mobileRowHeight={100} label="Pages des corrections">{g.runs.filter(r=>matches(r.studentId)&&inQueue(r)).map(card)}</ViewportGrid></section>):<ViewportGrid key={queueView+search} className="pupil-correction-grid" overview rowHeight={180} label="Pages des élèves à corriger">{[...new Set(profileRows.map(r=>r.studentId))].map(id=><section className="pupil-correction" key={id}><h2>{labels.get(id)}</h2>{profileRows.filter(r=>r.studentId===id).map(r=><button className="pupil-course-row" key={r.id} aria-label={`Corriger ${labels.get(id)} · ${r.courseSnapshot.name}`} onClick={()=>choose(r)}><CourseTag course={r.courseSnapshot}/><span>{r.errors===null?'À corriger':`${r.errors} balise(s) fausse(s)`}</span><b>{formatTime(elapsed(r),true)}</b></button>)}</section>)}</ViewportGrid>}
- {!profileRows.length&&rows.length>0&&<Empty title={queueView==='pending'?'Tout est corrigé !':'Aucun résultat dans cette vue.'}><p>{queueView==='pending'?'Les prochaines arrivées apparaîtront ici automatiquement.':'Choisissez une autre file de correction.'}</p></Empty>}</>:<><div className="results-filterbar results-ranking-filters"><div className="results-scope" role="tablist" aria-label="Périmètre des classements"><button role="tab" aria-label="Classement de cette leçon" aria-selected={scope==='lesson'} className={scope==='lesson'?'active':''} onClick={()=>setScope('lesson')}>Cette leçon</button><button role="tab" aria-label="Classement de toutes les leçons" aria-selected={scope==='general'} className={scope==='general'?'active':''} onClick={()=>setScope('general')}>Toutes les leçons</button></div><div className="ranking-view-tabs results-views filter-modes" role="tablist" aria-label="Type de classement">{([['all','Général'],['courses','Par carte'],['beacons','Balises'],['students','Par élève']] as const).map(([id,title])=><button role="tab" key={id} aria-selected={generalView===id} className={generalView===id?'active':''} onClick={()=>{setGeneralView(id);setSearch('');}}>{title}</button>)}</div></div>
+ {!profileRows.length&&rows.length>0&&<Empty title={queueView==='pending'?'Tout est corrigé !':'Aucun résultat dans cette vue.'}><p>{queueView==='pending'?'Les prochaines arrivées apparaîtront ici automatiquement.':'Choisissez une autre file de correction.'}</p></Empty>}</>:<><div className="results-filterbar results-ranking-filters"><div className="results-scope" role="tablist" aria-label="Périmètre des classements"><button role="tab" aria-label="Classement de cette leçon" aria-selected={scope==='lesson'} className={scope==='lesson'?'active':''} onClick={()=>setScope('lesson')}>Cette leçon</button><button role="tab" aria-label="Classement de toutes les leçons" aria-selected={scope==='general'} className={scope==='general'?'active':''} onClick={()=>setScope('general')}>Toutes les leçons</button></div><div className="ranking-view-tabs results-views filter-modes" role="tablist" aria-label="Type de classement">{isCentral&&<button role="tab" aria-selected={false} onClick={()=>setFaults(true)}>Fautes</button>}{([['all','Général'],['courses','Par carte'],['beacons','Balises'],['students','Par élève']] as const).map(([id,title])=><button role="tab" key={id} aria-selected={generalView===id} className={generalView===id?'active':''} onClick={()=>{setGeneralView(id);setSearch('');}}>{title}</button>)}</div></div>
  {generalView==='courses'?<>{groups.length>0&&<div className="results-card-rail" role="group" aria-label="Cartes du classement"><span className="rail-caption">Cartes</span>{groups.map(g=><button type="button" key={g.key} aria-pressed={activeRankingKey===g.key} className={activeRankingKey===g.key?'active':''} style={{'--card-color':g.course.color} as CSSProperties} onClick={()=>setSelectedRankingCard(g.key)}><i aria-hidden="true"/>{g.course.name}</button>)}</div>}{sections.map((section,i)=>({section,i})).filter(({i})=>groups[i]?.key===activeRankingKey).map(({section,i})=><section className="route-ranking" key={groups[i].key}><div className="route-title"><h2>{section.title}</h2></div>{podium(groups[i].ranking)}{renderRankingTable(section,`${generalView}-${i}`)}</section>)}</>:generalView==='students'?<><div className="results-student-toolbar"><label className="search"><Search size={17}/><input aria-label="Rechercher un résultat" placeholder="Rechercher un élève…" value={search} onChange={e=>setSearch(e.target.value)}/></label>{sections.length>0&&<label className="results-student-select"><span>Élève</span><select aria-label="Élève du classement" value={activeStudentTitle} onChange={e=>setSelectedRankingStudent(e.target.value)}>{sections.map(section=><option key={section.title} value={section.title}>{section.title}</option>)}</select></label>}</div>{sections.map((section,i)=>({section,i})).filter(({section})=>section.title===activeStudentTitle).map(({section,i})=><section className="student-ranking" key={section.title}><h2>{section.title}</h2>{renderRankingTable(section,`${generalView}-${i}`)}</section>)}</>:<>{overall.some(t=>t.rank!==null)&&<div className="podium-grid compact-podium">{overall.filter(t=>t.rank!==null&&t.rank<=3).slice(0,3).map(t=><div key={t.studentId} className={`podium-card podium-${t.rank}`}><span><Trophy size={16}/>TOP {t.rank}</span><strong>{labels.get(t.studentId)}</strong><p>{detail(t)}</p></div>)}</div>}{renderRankingTable(sections[0],`${generalView}-0`)}{overall.some(t=>t.pending>0)&&<p className="pending-summary">{overall.reduce((n,t)=>n+t.pending,0)} chrono(s) reçu(s) mais carton(s) à corriger : exclus du classement provisoire.</p>}</>}
 
  </>}
