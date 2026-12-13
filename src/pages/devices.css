@@ -1,0 +1,55 @@
+.app.screen-workspace .lesson-devices.setup {
+ display:flex; flex-direction:column; gap:12px; margin:0 auto; max-width:1200px; padding:6px 0;
+}
+.setup-tabs,.setup-modes,.setup-groups,.setup-links {display:grid;gap:12px}
+.setup-tabs {grid-template-columns:repeat(4,1fr);background:#ebe5de;padding:5px;border-radius:16px;gap:4px}
+.setup-tabs button,.setup-modes button,.setup-roster button {font:inherit;font-weight:750;border:0;border-radius:11px;color:#332f2c;background:transparent;display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:44px}
+.setup-tabs button[aria-selected=true] {background:#323232;color:white}
+.setup-tabs span,.setup-roster header b {background:white;color:#513819;border-radius:8px;display:grid;place-items:center;width:27px;height:27px}
+.setup-tabs [aria-selected=true] span,.setup-roster header b {background:#ffab4a}
+.setup-tabs button:disabled {opacity:.55}
+.setup-body {flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.setup .setup-body h2,.setup .setup-body p {margin:0;text-align:center;color:#38332f;line-height:1.2}
+.setup .setup-body h2 {font-size:clamp(21px,2.4vw,32px)}
+.setup .setup-body p {font-size:15px;color:#655b50}
+.setup-modes {grid-template-columns:repeat(3,1fr);margin:10px 0}
+.setup-modes button,.setup-roster,.setup-summary {background:white;border:1px solid #dfd6c9;border-radius:18px;padding:18px}
+.setup-modes button {position:relative;flex-direction:column;min-height:155px}
+.setup-modes button[aria-pressed=true] {background:#fff5e6;border-color:#ee7900;box-shadow:inset 0 0 0 1px #ee7900}
+.setup-modes svg {color:#b85200}
+.setup-modes svg:last-child {position:absolute;right:12px;top:12px}
+.setup-modes strong {font-size:22px}
+.setup-modes small {font-size:15px;font-weight:550;line-height:1.3}
+.setup-groups {flex:1;min-height:0;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.setup-roster {display:flex;flex-direction:column;min-height:0;padding:10px;gap:6px}
+.setup-roster header,.setup-actions,.setup-summary {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.setup-roster header {min-height:36px;font-size:15px}
+.setup-roster header strong {margin-right:auto}
+.setup-roster header button {font-size:24px;min-height:34px;width:36px;background:#eeeae4}
+.setup-roster>div {flex:1;min-height:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(139px,100%),1fr));grid-auto-rows:44px;align-content:start}
+.setup-roster>div button {justify-content:flex-start;background:#f7f5f1;font-size:15px;padding:0 9px;gap:6px}
+.setup-roster>div button:enabled:hover {background:#ffe3bf}
+.setup-roster>div button b {color:#9e4b00}
+.setup-roster>div button span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.setup-links {grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,760px);margin:12px auto}
+.setup-links .button {min-height:66px;white-space:normal}
+.setup-summary {justify-content:space-evenly;gap:16px}
+.setup-actions {justify-content:flex-end;border-top:1px solid #ddd6cb;padding-top:10px}
+.setup-actions>.button:first-child:not(.primary) {margin-right:auto}
+@media(max-width:700px){
+ .app.screen-workspace .lesson-devices.setup {flex:none;height:calc(100dvh - 270px);min-height:410px;gap:6px}
+ .setup-tabs button {font-size:13px;padding:2px}
+ .setup-tabs span,.setup-actions svg {display:none}
+ .setup-modes,.setup-links {grid-template-columns:1fr;gap:6px;margin:0}
+ .setup-modes button {min-height:0;display:grid;grid-template-columns:32px 1fr;text-align:left;padding:9px;gap:3px}
+ .setup-modes button svg:first-child {grid-row:span 2}
+ .setup-modes button strong {font-size:16px}
+ .setup-modes button small,.setup .setup-body p {font-size:13px}
+ .setup-roster {padding:5px}
+ .setup-roster header {gap:3px;font-size:13px}
+ .setup-roster header button {min-height:30px;width:30px}
+ .setup-actions {padding-top:4px;gap:4px}
+ .setup-actions .button {flex:1;min-width:0;font-size:13px;white-space:normal;line-height:1.15;padding:6px}
+ .setup-groups {gap:5px}
+ .setup-links .button {min-height:45px}
+}

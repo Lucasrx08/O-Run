@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 const assets=await readdir('dist/assets');
 const index=await readFile('dist/index.html');
 const hash=createHash('sha256').update(index).update(assets.join('|')).digest('hex').slice(0,12);
-const files=['./','./index.html','./logo.svg','./favicon.svg','./terrain.svg','./contours.svg','./fonts/nunito.ttf','./fonts/outfit.ttf','./manifest.webmanifest','./icon-192.png','./icon-512.png',...assets.map(x=>'./assets/'+x)];
+const files=['./','./index.html','./logo.svg','./favicon.svg','./terrain.svg','./contours.svg','./fonts/nunito.ttf','./fonts/outfit.ttf','./fonts/barlow.ttf','./fonts/barlow-condensed-800-italic.woff2','./manifest.webmanifest','./icon-192.png','./icon-512.png',...assets.map(x=>'./assets/'+x)];
 await mkdir('dist/docs',{recursive:true});await cp('docs','dist/docs',{recursive:true});
 
 // Les navigations consultent toujours le réseau d'abord. En l'absence de connexion,

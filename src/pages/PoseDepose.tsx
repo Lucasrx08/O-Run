@@ -2,7 +2,7 @@ import {beaconNumbers,threeBeaconNumbers,fourBeaconNumbers} from '../domain/punc
 import {idoceoColors} from '../domain/rankingViews';
 import {poseDeposeLevel} from '../domain/poseDepose';
 import {PoseDeposeReview} from './PoseDeposeReview';
-import {useState,type CSSProperties} from 'react';
+import {useState,useLayoutEffect,useRef,type CSSProperties} from 'react';
 import {Check,Flag,Users,ClipboardCheck,Trophy,Undo2,FileText,Download} from 'lucide-react';
 import {configCommand,useStore} from '../store';
 import {studentLabels} from '../domain/engine';
@@ -35,8 +35,31 @@ export function PoseDeposeRanking({session,className}:{session:Session;className
   const values=rows.map(r=>[r.student.lastName,r.student.firstName,className,scope,r.rank||'',r.posePossible?r.pose:'',r.posePossible||'',r.verificationPossible?r.verification:'',r.verificationPossible||'',r.possible?r.total:'',r.possible||'',percent(r.percentage)]);
   download(filename+'_iDoceo.csv','\uFEFF'+[columns,...values].map(line=>line.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
  }
- const halves=rows.length>14?[rows.slice(0,Math.ceil(rows.length/2)),rows.slice(Math.ceil(rows.length/2))]:[rows];
- return <section className="pd-ranking"><div className="pd-ranking-head"><h2>Classement pose-dépose</h2><div className="workspace-switch" role="group" aria-label="Périmètre pose-dépose"><button className={!all?'active':''} aria-pressed={!all} onClick={()=>setAll(false)}>Cette leçon</button><button className={all?'active':''} aria-pressed={all} onClick={()=>setAll(true)}>Toutes les leçons</button></div><div className="head-actions"><button className="button" disabled={!rows.length||exportingPDF} onClick={pdf}><FileText size={18}/>PDF</button><button className="button primary" disabled={!rows.length} onClick={csv}><Download size={18}/>iDoceo</button></div></div><p className="pd-rule">Balises correctes / balises évaluées : 1 point si juste, 0 si faux. Les balises en attente sont exclues.</p><div className="pd-tables">{halves.map((part,i)=><div className="pd-table-wrap" key={i}><table><caption className="sr-only">{all?'Cumul des leçons':'Cette leçon'} · pose-dépose · partie {i+1}</caption><thead><tr><th>Rang</th><th>Élève</th><th>Pose</th><th>Vérif.</th><th>Total correct / évalué</th></tr></thead><tbody>{part.map(r=><tr key={r.student.id}><td>{r.possible?r.rank:'—'}</td><th scope="row">{labels.get(r.student.id)}</th><td><strong>{r.posePossible?`${r.pose} / ${r.posePossible}`:'—'}</strong>{r.posePossible>0&&<small className="pd-score-detail">{r.poseGood} juste{r.poseGood>1?'s':''} · {r.posePossible-r.poseGood} fausse{r.posePossible-r.poseGood>1?'s':''}</small>}</td><td><strong>{r.verificationPossible?`${r.verification} / ${r.verificationPossible}`:'—'}</strong>{r.verificationPossible>0&&<small className="pd-score-detail">{r.verificationGood} juste{r.verificationGood>1?'s':''} · {r.verificationPossible-r.verificationGood} fausse{r.verificationPossible-r.verificationGood>1?'s':''}</small>}</td><td className="pd-total" style={{background:poseDeposeLevel(r.total,r.possible)?idoceoColors[poseDeposeLevel(r.total,r.possible)!]:'#f0eeea'}}><strong>{r.possible?`${r.total} / ${r.possible}`:'—'}</strong><small className="pd-score-detail">{r.percentage===null?'Aucune balise validée':`${(Math.floor(r.percentage*10)/10).toLocaleString('fr-FR')} %`}</small></td></tr>)}</tbody></table></div>)}</div>{!rows.length&&<p>Aucun élève dans cette classe.</p>}</section>;
+ const [details,setDetails]=useState(false);
+ const [page,setPage]=useState(0);
+ const [capacity,setCapacity]=useState({columns:2,lines:15});
+ const area=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  if(!area.current||typeof ResizeObserver==='undefined')return;
+  const observer=new ResizeObserver(([{contentRect:box}])=>{
+   const columns=box.width>=(details?980:710)?2:1;
+   const lines=Math.max(1,Math.floor((box.height-35)/(details?50:26)));
+   setCapacity({columns,lines});
+  });
+  observer.observe(area.current);
+  return ()=>observer.disconnect();
+ },[details]);
+ const perPage=capacity.lines*capacity.columns;
+ const pages=Math.max(1,Math.ceil(rows.length/perPage)),current=Math.min(page,pages-1);
+ const visible=rows.slice(current*perPage,(current+1)*perPage);
+ const mid=Math.ceil(visible.length/2);
+ const halves=capacity.columns===2&&visible.length>capacity.lines?[visible.slice(0,mid),visible.slice(mid)]:[visible];
+ return <section className={details?"pd-ranking pd-expanded":"pd-ranking pd-compact"}><div className="pd-ranking-head"><h2>Classement pose-dépose</h2><div className="workspace-switch" role="group" aria-label="Périmètre pose-dépose"><button className={!all?'active':''} aria-pressed={!all} onClick={()=>{setAll(false);setPage(0);}}>Cette leçon</button><button className={all?'active':''} aria-pressed={all} onClick={()=>{setAll(true);setPage(0);}}>Toutes les leçons</button></div><div className="head-actions"><button className="button" disabled={!rows.length||exportingPDF} onClick={pdf}><FileText size={18}/>PDF</button><button className="button primary" disabled={!rows.length} onClick={csv}><Download size={18}/>iDoceo</button></div></div><div className="pd-navigate">
+  <button className="text-button" aria-pressed={details} onClick={()=>{setDetails(!details);setPage(0);}}>{details?'Vue compacte':'Voir le détail'}</button>
+  <span>Justes / évaluées</span>
+  {pages>1&&<><button className="button" disabled={!current} aria-label="Élèves précédents" onClick={()=>setPage(current-1)}>‹</button>
+   <b>{current+1} / {pages}</b><button className="button" disabled={current===pages-1} aria-label="Élèves suivants" onClick={()=>setPage(current+1)}>›</button></>}
+ </div><div className="pd-tables" ref={area} style={{gridTemplateColumns:'repeat('+halves.length+',minmax(0,1fr))'}}>{halves.map((part,i)=><div className="pd-table-wrap" key={i}><table><caption className="sr-only">{all?'Cumul des leçons':'Cette leçon'} · pose-dépose · partie {i+1}</caption><thead><tr><th>Rang</th><th>Élève</th><th>Pose</th><th>Vérif.</th><th>{details?'Total correct / évalué':'Total'}</th></tr></thead><tbody>{part.map(r=><tr key={r.student.id}><td>{r.possible?r.rank:'—'}</td><th scope="row" title={labels.get(r.student.id)}>{labels.get(r.student.id)}</th><td><strong>{r.posePossible?`${r.pose} / ${r.posePossible}`:'—'}</strong>{r.posePossible>0&&<small className="pd-score-detail">{r.poseGood} juste{r.poseGood>1?'s':''} · {r.posePossible-r.poseGood} fausse{r.posePossible-r.poseGood>1?'s':''}</small>}</td><td><strong>{r.verificationPossible?`${r.verification} / ${r.verificationPossible}`:'—'}</strong>{r.verificationPossible>0&&<small className="pd-score-detail">{r.verificationGood} juste{r.verificationGood>1?'s':''} · {r.verificationPossible-r.verificationGood} fausse{r.verificationPossible-r.verificationGood>1?'s':''}</small>}</td><td className="pd-total" style={{background:poseDeposeLevel(r.total,r.possible)?idoceoColors[poseDeposeLevel(r.total,r.possible)!]:'#f0eeea'}}><strong>{r.possible?`${r.total} / ${r.possible}`:'—'}</strong><small className="pd-score-detail">{r.percentage===null?'Aucune balise validée':`${(Math.floor(r.percentage*10)/10).toLocaleString('fr-FR')} %`}</small></td></tr>)}</tbody></table></div>)}</div>{!rows.length&&<p>Aucun élève dans cette classe.</p>}</section>;
 }
 export function PoseDepose({session,className}:{session:Session;className:string}){
  const s=useStore(),[view,setView]=useState<'pose'|'verification'|'bilan'|'ranking'>('pose'),[students,setStudents]=useState<string[]>([]),[beacons,setBeacons]=useState<number[]>([]),[busy,setBusy]=useState(false),[replace,setReplace]=useState(false),[edit,setEdit]=useState<PoseDeposeTask|null>(null),[error,setError]=useState(''),[pupilSearch,setPupilSearch]=useState('');
