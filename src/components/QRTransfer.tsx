@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,ArrowRight,Camera,Check,FileUp,Pause,Play,ScanLine} from 'lucide-react';
-import QRCode from 'qrcode';
-import jsQR from 'jsqr';
+
+
 import {parseQRFrame,type QRFrame} from '../services/qrTransfer';
 import {Dialog} from './ui';
 
@@ -11,7 +11,7 @@ export function QRShowDialog({title,frames,onClose}:{title:string;frames:string[
  useEffect(()=>{if(!autoplay||frames.length<2)return;const id=window.setInterval(()=>setIndex(i=>(i+1)%frames.length),2000);return()=>window.clearInterval(id);},[autoplay,frames.length]);
  useEffect(()=>{let alive=true;setError('');setSrc('');const frame=frames[index];if(!frame){setError('Aucune donnée QR à afficher. Réessayez depuis les chronos.');return;}
   // SVG = pas de canevas géant en mémoire sur Safari iPad, même avec beaucoup de chronos.
-  QRCode.toString(frame,{type:'svg',margin:3,errorCorrectionLevel:'L'})
+  import('qrcode').then(({default:qr})=>qr.toString(frame,{type:'svg',margin:3,errorCorrectionLevel:'L'}))
    .then(svg=>{if(alive)setSrc(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);})
    .catch(()=>{if(alive)setError('Impossible de dessiner ce QR code. Réexportez les chronos depuis cette tablette.');});
   return()=>{alive=false;};},[frames,index]);
@@ -50,6 +50,10 @@ export function QRScanDialog({title,kind,onPayload,onClose}:{title:string;kind:Q
   let closed=false,stream:MediaStream|undefined,frame=0,raf=0,detecting=false;
   let detector:{detect:(input:HTMLVideoElement)=>Promise<Array<{rawValue?:string}>>}|null=null;
   try{const Native=(window as unknown as {BarcodeDetector?:new(options:{formats:string[]})=>typeof detector}).BarcodeDetector;if(Native)detector=new Native({formats:['qr_code']});}catch{/* Use the offline JS decoder. */}
+  let jsQR:typeof import('jsqr')['default']|undefined;
+  void import('jsqr').then(module=>{jsQR=module.default;}).catch(()=>{
+   if(!closed&&!detector)setCameraError('Lecture QR indisponible. Rouvrez l’application avec une connexion.');
+  });
   const loop=()=>{
    if(closed)return;
    const v=video.current,c=canvas.current;
@@ -59,7 +63,7 @@ export function QRScanDialog({title,kind,onPayload,onClose}:{title:string;kind:Q
       void native.detect(v).then(codes=>{if(closed)return;const value=codes[0]?.rawValue;if(value&&value!==previous.current){previous.current=value;processRef.current(value);}if(!value)previous.current='';})
        .catch(()=>{detector=null;}).finally(()=>{detecting=false;});
      }
-    }else{
+    }else if(jsQR){
      const w=Math.min(960,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);
      if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;
      const ctx=c.getContext('2d',{willReadFrequently:true});

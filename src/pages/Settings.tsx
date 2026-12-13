@@ -1,3 +1,4 @@
+import {TilePages} from '../components/ViewportPages';
 import {CorrectionRelay} from '../components/CorrectionRelay';
 import {DataSafety} from './DataSafety';
 import {useState,type ChangeEvent} from 'react';
@@ -47,7 +48,7 @@ export function SettingsPage({onManage}:{onManage?:()=>void}){
   {ready&&<section className="station-ready"><div><Check size={19}/><strong>{s.offline?.post==='AB'?'iPad A + B prêt':`Tablette ${s.offline?.post} prête`}</strong><span>{s.offline?.studentIds.length} élèves · leçon reçue</span></div>
    <button className="button primary" onClick={()=>{s.setSessionId(s.offline!.sessionId);s.go('departures');}}><Timer size={18}/>Ouvrir les chronos<ArrowRight size={17}/></button></section>}
   </>}
-  {tab==='Postes enregistrés'&&<>  {s.stationProfiles.length>0?<section className="saved-stations"><h2>Mes postes enregistrés</h2><div>{s.stationProfiles.map(profile=>{const lesson=s.data.sessions.find(l=>l.id===profile.sessionId);const active=s.offline?.post===profile.post&&s.offline.sessionId===profile.sessionId;return <article key={profile.sessionId+profile.post}><div><strong>{profile.post==='solo'?'Un appareil':`Poste ${profile.post}`} · {lesson?.name}</strong><small>{lesson?.className||''} · {profile.studentIds.length||lesson?.studentIds.length||0} élèves</small></div><button className="button" disabled={busy||s.saving||active} onClick={()=>void openProfile(profile)}>{active?'Poste actuel':'Ouvrir ce poste'}</button></article>;})}</div></section>:<p>Aucun poste enregistré sur cet appareil.</p>}
+  {tab==='Postes enregistrés'&&<>  {s.stationProfiles.length>0?<section className="saved-stations"><h2>Mes postes enregistrés</h2><TilePages label="Postes" className="station-list" width={440} height={90}>{s.stationProfiles.map(profile=>{const lesson=s.data.sessions.find(l=>l.id===profile.sessionId);const active=s.offline?.post===profile.post&&s.offline.sessionId===profile.sessionId;return <article key={profile.sessionId+profile.post}><div><strong>{profile.post==='solo'?'Un appareil':`Poste ${profile.post}`} · {lesson?.name}</strong><small>{lesson?.className||''} · {profile.studentIds.length||lesson?.studentIds.length||0} élèves</small></div><button className="button" disabled={busy||s.saving||active} onClick={()=>void openProfile(profile)}>{active?'Poste actuel':'Ouvrir ce poste'}</button></article>;})}</TilePages></section>:<p>Aucun poste enregistré sur cet appareil.</p>}
 </>}
   {tab==='Sauvegardes'&&<DataSafety/>}
   {tab==='Transferts'&&<>

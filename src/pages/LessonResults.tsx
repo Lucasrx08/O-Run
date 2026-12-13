@@ -62,11 +62,18 @@ function CourseResults({session,className,correctionOnly=false}:{session:Session
 
  const classLessons=s.data.sessions.filter(l=>l.className===className||l.studentIds.some(id=>s.data.students.some(p=>p.id===id&&p.className===className))).slice().sort((a,b)=>a.date.localeCompare(b.date)||s.data.sessions.indexOf(a)-s.data.sessions.indexOf(b));
  const lessonNumber=Math.max(1,classLessons.findIndex(l=>l.id===session.id)+1);
- const classRuns=s.data.runs.filter(r=>s.data.students.some(p=>p.id===r.studentId&&p.className===className));
+ const classIds=new Set(s.data.students.filter(p=>p.className===className).map(p=>p.id));
+ const classRuns=s.data.runs.filter(r=>classIds.has(r.studentId));
  const all=classRuns.filter(r=>rankingMode&&scope==='general'||r.sessionId===session.id),rows=correctionQueue(all);
  const matches=(id:string)=>!!labels.get(id)?.toLowerCase().includes(search.toLowerCase());
  const visibleRows=rows.filter(r=>matches(r.studentId)),pending=rows.filter(r=>r.errors===null).length;
- const groups=[...new Set(rows.map(routeKey))].map(key=>{const runs=rows.filter(r=>routeKey(r)===key);return {key,course:runs[0].courseSnapshot,runs,ranking:rankRoute(runs).filter(t=>matches(t.run.studentId))};});
+ const runsByRoute=new globalThis.Map<string,Run[]>();
+ for(const run of rows){
+  const key=routeKey(run);
+  const group=runsByRoute.get(key);
+  if(group)group.push(run);else runsByRoute.set(key,[run]);
+ }
+ const groups=Array.from(runsByRoute,([key,runs])=>{return {key,course:runs[0].courseSnapshot,runs,ranking:rankRoute(runs).filter(t=>matches(t.run.studentId))};});
  const overall=participationRanking(rows,generalView==='beacons'?'beacons':'general').filter(t=>matches(t.studentId));
  if(scope==='general'){
   const seen=new Set(overall.map(row=>row.studentId));

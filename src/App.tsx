@@ -12,12 +12,12 @@ import {LessonDevices} from './pages/LessonDevices';
 import {TabletKiosk} from './pages/TabletKiosk';
 import {SettingsPage} from './pages/Settings';
 import {Dialog,Empty,Field} from './components/ui';
-import QRCode from 'qrcode';
+
 import {Share2} from 'lucide-react';
 function ShareApp(){
  const [open,setOpen]=useState(false),[qr,setQr]=useState('');
  const url=new URL(import.meta.env.BASE_URL,location.href.split(/[?#]/)[0]).href;
- useEffect(()=>{if(open)QRCode.toDataURL(url,{width:256}).then(setQr).catch(()=>setQr(''));},[open,url]);
+ useEffect(()=>{if(open)import('qrcode').then(({default:qr})=>qr.toDataURL(url,{width:256})).then(setQr).catch(()=>setQr(''));},[open,url]);
  return <><button className="icon-button share-app" aria-label="Partager O’Run" onClick={()=>setOpen(true)}><Share2 size={20}/></button>{open&&<Dialog title="Partager O’Run" onClose={()=>setOpen(false)}><div className="share-content">{qr&&<img src={qr} alt="QR code pour ouvrir O’Run" width="256" style={{maxWidth:'100%'}}/>}<p>Scanne ce code avec l’autre tablette pour ouvrir O’Run.</p><a href={url}>{url}</a></div></Dialog>}</>;
 }
 export default function App(){

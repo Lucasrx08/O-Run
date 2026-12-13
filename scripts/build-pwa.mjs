@@ -1,7 +1,15 @@
 import {readdir,readFile,writeFile,cp,mkdir} from 'node:fs/promises';
+import jpeg from 'jpeg-js';
 import {createHash} from 'node:crypto';
 
 const assets=await readdir('dist/assets');
+// Only optimise the deployed field photos. Keep full resolution for the pinholes.
+for(const name of assets.filter(name=>/^IMG_186[1-5]-.*\.jpg$/.test(name))){
+ const path='dist/assets/'+name;
+ const original=await readFile(path);
+ const compressed=jpeg.encode(jpeg.decode(original),82).data;
+ if(compressed.length<original.length)await writeFile(path,compressed);
+}
 const index=await readFile('dist/index.html');
 const hash=createHash('sha256').update(index).update(assets.join('|')).digest('hex').slice(0,12);
 const files=['./','./index.html','./logo.svg','./favicon.svg','./terrain.svg','./contours.svg','./fonts/nunito.ttf','./fonts/outfit.ttf','./fonts/barlow.ttf','./fonts/barlow-condensed-800-italic.woff2','./manifest.webmanifest','./icon-192.png','./icon-512.png',...assets.map(x=>'./assets/'+x)];
