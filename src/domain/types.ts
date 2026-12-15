@@ -18,6 +18,7 @@ export interface Data {schema:1;version:number;students:Student[];sequences:Sequ
 export type Command =
  | {kind:'start';id:string;at:number;sessionId:string;courseId:string;students:string[];runIds:string[]}
  | {kind:'pause'|'resume'|'stop'|'reopen';id:string;at:number;runId:string;reason?:string}
+ | {kind:'removeResult';id:string;at:number;runId:string;expectedRevision:number}
  | {kind:'voidRun';id:string;at:number;runId:string;expectedRevision:number;reason:string}
  | {kind:'restoreRun';id:string;at:number;cancellationId:string}
  | {kind:'correct';id:string;at:number;runId:string;errors:number;expectedRevision:number;reason?:string;milliseconds?:number}

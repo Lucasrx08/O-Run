@@ -118,7 +118,9 @@ export function mergeTimes(data:Data,config:OfflineConfig,input:unknown):{data:D
  if(!session)throw new Error('La leçon centrale est introuvable.');
  const assigned=new Set(p.post==='A'?config.groupA:config.groupB);
  if(!assigned.size)throw new Error('La répartition alphabétique de cette tablette est absente.');
- for(const r of p.runs){
+ const removed=new Set(data.audit.filter(event=>event.action==='removeResult').map(event=>event.runId));
+ const incoming=p.runs.filter(run=>!removed.has(run.id));
+ for(const r of incoming){
   if(!r||!assigned.has(r.studentId)||!session.studentIds.includes(r.studentId)||!session.courseIds.includes(r.courseId)||
    typeof r.id!=='string'||!r.id||!Number.isFinite(r.start)||!Number.isFinite(r.end)||r.end<r.start||
    !Array.isArray(r.pauses)||r.pauses.some(q=>!Number.isFinite(q.start)||!Number.isFinite(q.end)||q.end!<q.start||q.start<r.start||q.end!>r.end))
@@ -131,7 +133,7 @@ export function mergeTimes(data:Data,config:OfflineConfig,input:unknown):{data:D
   if(sameRoute&&sameRoute.id!==r.id&&(sameRoute.start!==r.start||sameRoute.end!==r.end||JSON.stringify(sameRoute.pauses)!==JSON.stringify(r.pauses)))
    throw new Error('Un chrono différent existe déjà pour cette carte et cet élève. Import annulé : vérifiez la séance.');
  }
- const addedRuns:Run[]=p.runs.filter(r=>!data.runs.some(x=>x.id===r.id||x.sessionId===p.sessionId&&x.studentId===r.studentId&&x.courseId===r.courseId&&x.start===r.start&&x.end===r.end)).map(r=>{
+ const addedRuns:Run[]=incoming.filter(r=>!data.runs.some(x=>x.id===r.id||x.sessionId===p.sessionId&&x.studentId===r.studentId&&x.courseId===r.courseId&&x.start===r.start&&x.end===r.end)).map(r=>{
   const course=data.courses.find(c=>c.id===r.courseId)!;
   return {...r,sessionId:p.sessionId,courseSnapshot:structuredClone(course),errors:null,manualLevel:null,revision:0};
  });

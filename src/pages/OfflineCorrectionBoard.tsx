@@ -106,7 +106,12 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
       <div className="c-sheet-top"><span className="c-sheet-map-icon"><Map size={17}/></span><strong>{course.name}</strong>{!dirty&&<CheckCircle2 size={16} color="#548a50"/>}</div>
       {canScanCourse(course)&&<button className="button" onClick={()=>setScanCourse(course.id)}>Scanner le carton</button>}<span className="c-sheet-prompt">Balises fausses</span>
       <div className="c-sheet-buttons" role="group" aria-label={`Balises fausses · ${course.name}`}>{Array.from({length:Math.min(12,course.controls)+1},(_,i)=><button type="button" key={i} aria-label={`${course.name} · ${i} faute${i>1?'s':''}`} aria-pressed={value===i} data-faults={i} className={value===i?'active':''} onClick={()=>selectErrors(course.id,i)}>{i}</button>)}</div>
-      <div className="c-sheet-time">{run?<><Clock3 size={14}/>{timeTouched.includes(course.id)?<input aria-label={`Temps corrigé · ${course.name}`} autoFocus={false} value={timeDrafts[course.id]} onChange={e=>setTimeDrafts(old=>({...old,[course.id]:e.target.value}))}/>:<><span>{formatTime(elapsed(run),true)}</span><button type="button" aria-label={`Modifier le temps · ${course.name}`} onClick={()=>editTime(course.id,formatTime(elapsed(run),true))}><Pencil size={13}/> Modifier</button></>}</>:<><Clock3 size={14}/>Chrono à recevoir</>}</div>
+      {run&&<button type="button" className="button danger" disabled={busy} onClick={async()=>{
+    if(!window.confirm(`Supprimer le passage de ${labels.get(run.studentId)} sur ${run.courseSnapshot.name}, avec son chrono et sa correction ?`))return;
+    setBusy(true);
+    try{if(await s.command({kind:'removeResult',id:uid(),at:now(),runId:run.id,expectedRevision:run.revision})){setManualSelections(old=>({...old,[studentId]:(old[studentId]||[]).filter(id=>id!==course.id)}));s.notify('Passage supprimé.');}}finally{setBusy(false);}
+   }}>Supprimer ce passage</button>}
+  <div className="c-sheet-time">{run?<><Clock3 size={14}/>{timeTouched.includes(course.id)?<input aria-label={`Temps corrigé · ${course.name}`} autoFocus={false} value={timeDrafts[course.id]} onChange={e=>setTimeDrafts(old=>({...old,[course.id]:e.target.value}))}/>:<><span>{formatTime(elapsed(run),true)}</span><button type="button" aria-label={`Modifier le temps · ${course.name}`} onClick={()=>editTime(course.id,formatTime(elapsed(run),true))}><Pencil size={13}/> Modifier</button></>}</>:<><Clock3 size={14}/>Chrono à recevoir</>}</div>
      </div>;
     })}</div>
     <div className="c-sheet-footer"><span>{pendingCards.length} carte(s) à enregistrer</span><div className="offline-step-actions">

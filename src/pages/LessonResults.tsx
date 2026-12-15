@@ -179,6 +179,11 @@ function CourseResults({session,className,correctionOnly=false}:{session:Session
    {!editTime?<button type="button" className="correction-time-edit" aria-label="Modifier le chrono" onClick={()=>setEditTime(true)}><strong className="mono">{formatTime(elapsed(edit),true)}</strong><span>✎ Modifier</span></button>
     :<label className="correction-time-input"><span>Corriger le temps (mm:ss.d)</span><input aria-label="Temps corrigé" autoFocus inputMode="decimal" value={timeText} onChange={e=>setTimeText(e.target.value)} placeholder="01:24.5"/></label>}
   </div>
+  <button type="button" className="button danger" disabled={busy} onClick={async()=>{
+    if(!window.confirm(`Supprimer le passage de ${labels.get(edit.studentId)} sur ${edit.courseSnapshot.name}, avec son chrono et sa correction ?`))return;
+    setBusy(true);
+    try{if(await s.command({kind:'removeResult',id:uid(),at:now(),runId:edit.id,expectedRevision:edit.revision})){setEdit(null);s.notify('Passage supprimé.');}}finally{setBusy(false);}
+   }}>Supprimer ce passage</button>
   {edit.manualTimeMs!==undefined&&<p className="muted compact">Chrono corrigé manuellement : l’historique conserve la modification.</p>}
   {canScanCourse(edit.courseSnapshot)&&<button className="button" onClick={()=>setPunchScan(true)}><ScanLine size={18}/>Scanner le carton · expérimental</button>}
   <div className="control-count"><span>Balises fausses</span><div className="stepper"><button aria-label="Retirer une erreur" disabled={errors<=0} onClick={()=>setErrors(errors-1)}><Minus size={18}/></button><input aria-label="Nombre de balises fausses" type="number" min={0} max={edit.courseSnapshot.controls} value={errors} onChange={e=>setErrors(Math.max(0,Math.min(edit.courseSnapshot.controls,Math.trunc(+e.target.value))))}/><button aria-label="Ajouter une erreur" disabled={errors>=edit.courseSnapshot.controls} onClick={()=>setErrors(errors+1)}><Plus size={18}/></button></div></div>

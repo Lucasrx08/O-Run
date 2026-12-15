@@ -58,6 +58,15 @@ export function apply(data:Data,cmd:Command,role:Role='teacher',actor='Ce poste'
   }
   for(let i=0;i<cmd.students.length;i++)next.runs.push({id:cmd.runIds[i],studentId:cmd.students[i],sessionId:session.id,courseId:course.id,courseSnapshot:structuredClone(course),start:cmd.at,pauses:[],errors:null,manualLevel:null,revision:0});
   detail=`${cmd.students.length} départ(s) · ${course.name}`;
+ }else if(cmd.kind==='removeResult'){
+  const run=next.runs.find(r=>r.id===cmd.runId);
+  check(run&&run.end!==undefined&&run.revision===cmd.expectedRevision,'Rouvrez ce passage pour vérifier son résultat.');
+  const sameCard=(item:{sessionId:string;studentId:string;courseId:string})=>item.sessionId===run.sessionId&&item.studentId===run.studentId&&item.courseId===run.courseId;
+  const attempts=next.runs.filter(r=>sameCard(r)&&r.end!==undefined).sort((a,b)=>a.start-b.start||a.id.localeCompare(b.id));
+  const attempt=attempts.indexOf(run)+1;
+  next.offlineCorrections=(next.offlineCorrections||[]).filter(c=>!sameCard(c)||c.attempt!==attempt).map(c=>sameCard(c)&&c.attempt>attempt?{...c,attempt:c.attempt-1}:c);
+  next.runs=next.runs.filter(r=>r.id!==run.id);
+  detail='Passage supprimé · '+run.courseSnapshot.name;
  }else if(cmd.kind==='voidRun') {
   const run=next.runs.find(r=>r.id===cmd.runId);check(run,'Passage introuvable.');
   check(run.revision===cmd.expectedRevision,'Ce passage a changé. Rouvrez sa fiche.');check(cmd.reason.trim(),'Indiquez le motif de l’annulation.');
