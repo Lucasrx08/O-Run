@@ -1,6 +1,6 @@
 import {referenceForCourse,canScanCourse} from '../domain/correctionModels';
 import {PunchScanner} from '../components/PunchScanner';
-import {ViewportGrid,TilePages} from '../components/ViewportPages';
+
 import {useState,type CSSProperties} from 'react';
 import {Check,CheckCircle2,Clock3,Map,Search,Users,Pencil} from 'lucide-react';
 import {useStore} from '../store';
@@ -40,6 +40,7 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
  const completeCount=students.filter(p=>isComplete(p.id)).length;
  const displayed=students.filter(p=>(labels.get(p.id)?.toLowerCase().includes(search.toLowerCase())||String(numbers[p.id])===search.trim())&&
   (queueView==='pending'?hasPending(p.id)||(manual&&cardsFor(p.id).length===0):queueView==='corrected'?isComplete(p.id):manual||cardsFor(p.id).length>0));
+ const waitingForTransfer=manual||!runs.length||!!s.offline?.groupB?.length&&s.offline.importedPosts?.length===1;
  const currentErrors=(course:Course)=>drafts[course.id]??byCard(studentId,course.id)?.errors??byRun(studentId,course.id)?.errors??0;
  const [unfinished,setUnfinished]=useState<Record<string,Record<string,number>>>({});
  const choose=(id:string,saved=false)=>{
@@ -70,7 +71,12 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
   if(saved){s.notify(`${labels.get(chosen.id)} · ${saved} carte(s) enregistrée(s).`);}
   if(saved===correctionsToSave.length){
    if(next){const index=displayed.findIndex(p=>p.id===chosen.id);choose(displayed[index+1]?.id??'',true);}
-   else choose('',true);
+   else {
+    setSearch('');
+    setQueueView('all');
+    if(waitingForTransfer)setManual(true);
+    choose('',true);
+   }
   }else{const done=new Set(ids.slice(0,saved));setTouched(old=>old.filter(id=>!done.has(id)));setTimeTouched(old=>old.filter(id=>!done.has(id)));}
  };
  return <section className="c-correction-workspace c-correction-new" aria-label="Correction des cartons par élève">
@@ -81,7 +87,7 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
   {!runs.length&&!corrections.length&&!manual&&<div className="c-pending-hint"><button type="button" className="button" onClick={()=>{setManual(true);setQueueView('all');}}>Corriger un carton avant transfert</button></div>}
   {(runs.length>0||corrections.length>0)&&!manual&&<button type="button" className="text-button c-manual-toggle" onClick={()=>{setManual(true);setQueueView('all');}}>Corriger un carton avant réception de son chrono</button>}
   {manual&&<button type="button" className="text-button c-manual-toggle" onClick={()=>setManual(false)}>Afficher seulement les passages chronométrés</button>}
-  <ViewportGrid className="c-pupil-board" overview minWidth={150} maxColumns={7} minTileHeight={76} mobileRowHeight={90} rowHeight={110} label="Pages des cartons">{displayed.map(p=>{
+  <div className="c-pupil-board direct-pupils">{displayed.map(p=>{
    const cards=cardsFor(p.id),done=cards.filter(c=>corrected.has(`${p.id}:${c.id}`)).length;
    return <button type="button" key={p.id} className={done===cards.length&&cards.length?'c-student-tile complete':'c-student-tile'} onClick={()=>choose(p.id)}
     aria-label={`Corriger ${labels.get(p.id)}`}>
@@ -89,12 +95,12 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
     <strong><small>N° {numbers[p.id]}</small> {labels.get(p.id)}</strong>
     <span className="c-student-progress">{cards.length?`${done} / ${cards.length} carte(s)`:'Choisir les cartes'} <span><Map size={14}/></span></span>
    </button>;
-  })}</ViewportGrid>
+  })}</div>
   {chosen&&<Dialog wide title={`Cartons · ${labels.get(chosen.id)} · N° ${numbers[chosen.id]}`} onClose={()=>choose('')}>
    {scanCourse?<PunchScanner initialModel={courses.find(c=>c.id===scanCourse)?.correction?.model??'cards-6'} initialReference={referenceForCourse(courses.find(c=>c.id===scanCourse)!)} onCancel={()=>setScanCourse(null)} onApply={count=>{selectErrors(scanCourse,count);setScanCourse(null);}}/>:<div className="c-student-sheet"><p><b>0 faute</b> par défaut. Indique les erreurs puis enregistre.</p>
     {manual&&<div className="c-attempt-picker"><span>Cartes réellement effectuées</span><div>{courses.map(course=>{const received=runs.some(r=>r.studentId===chosen.id&&r.courseId===course.id)||corrections.some(c=>c.studentId===chosen.id&&c.courseId===course.id);const picked=cardsFor(chosen.id).some(c=>c.id===course.id);return <button type="button" key={course.id} aria-pressed={picked} disabled={received} className={picked?'active':''} onClick={()=>setManualSelections(old=>{const current=old[chosen.id]||[];return {...old,[chosen.id]:current.includes(course.id)?current.filter(id=>id!==course.id):[...current,course.id]};})}><span style={{background:course.color}}/>{course.name}{picked?' ✓':''}</button>;})}</div></div>}
     {!cardsFor(chosen.id).length&&<div className="c-pending-hint">Aucun parcours déclaré pour cet élève. {manual?'Sélectionnez ci-dessus la ou les cartes de son carton.':'Importez ses chronos ou activez la correction manuelle.'}</div>}
-    <TilePages key={studentId} className="c-sheet-grid" width={300} height={176} label="Cartons">{cardsFor(chosen.id).map(course=>{
+    <div key={studentId} className="c-sheet-grid direct-cards">{cardsFor(chosen.id).map(course=>{
      const run=byRun(chosen.id,course.id),value=currentErrors(course),dirty=pendingCards.some(c=>c.id===course.id);
      return <div className={dirty?'c-sheet-card dirty':'c-sheet-card corrected'} key={course.id} style={{'--card-color':course.color} as CSSProperties}>
       <div className="c-sheet-top"><span className="c-sheet-map-icon"><Map size={17}/></span><strong>{course.name}</strong>{!dirty&&<CheckCircle2 size={16} color="#548a50"/>}</div>
@@ -102,10 +108,10 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
       <div className="c-sheet-buttons" role="group" aria-label={`Balises fausses · ${course.name}`}>{Array.from({length:Math.min(12,course.controls)+1},(_,i)=><button type="button" key={i} aria-label={`${course.name} · ${i} faute${i>1?'s':''}`} aria-pressed={value===i} data-faults={i} className={value===i?'active':''} onClick={()=>selectErrors(course.id,i)}>{i}</button>)}</div>
       <div className="c-sheet-time">{run?<><Clock3 size={14}/>{timeTouched.includes(course.id)?<input aria-label={`Temps corrigé · ${course.name}`} autoFocus={false} value={timeDrafts[course.id]} onChange={e=>setTimeDrafts(old=>({...old,[course.id]:e.target.value}))}/>:<><span>{formatTime(elapsed(run),true)}</span><button type="button" aria-label={`Modifier le temps · ${course.name}`} onClick={()=>editTime(course.id,formatTime(elapsed(run),true))}><Pencil size={13}/> Modifier</button></>}</>:<><Clock3 size={14}/>Chrono à recevoir</>}</div>
      </div>;
-    })}</TilePages>
+    })}</div>
     <div className="c-sheet-footer"><span>{pendingCards.length} carte(s) à enregistrer</span><div className="offline-step-actions">
-     <button type="button" className="button" disabled={busy||!pendingCards.length} onClick={()=>void save(true)}>Enregistrer &amp; élève suivant</button>
-     <button type="button" className="button primary" disabled={busy||!pendingCards.length} onClick={()=>void save()}><Check size={17}/>Enregistrer les cartes</button></div></div>
+     {!waitingForTransfer&&<button type="button" className="button" disabled={busy||!pendingCards.length} onClick={()=>void save(true)}>Enregistrer &amp; élève suivant</button>}
+     <button type="button" className="button primary" disabled={busy||!pendingCards.length} onClick={()=>void save()}><Check size={17}/>{waitingForTransfer?'Enregistrer':'Enregistrer les cartes'}</button></div></div>
    </div>}
   </Dialog>}
  </section>;

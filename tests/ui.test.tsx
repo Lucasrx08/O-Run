@@ -98,6 +98,7 @@ it('poste C : corrige la carte d’un élève avant de recevoir ses chronos',asy
  fireEvent.click(screen.getByRole('button',{name:/^N.*3e Vagues/}));fireEvent.click(screen.getByRole('button',{name:/^Vagues test/}));
  expect(screen.getByRole('heading',{name:'Correction par élève'})).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:'Corriger un carton avant transfert'}));
+ fireEvent.change(screen.getByLabelText('Rechercher un élève à corriger'),{target:{value:'Alice'}});
  fireEvent.click(screen.getByRole('button',{name:'Corriger Alice E.'}));
  const dialog=screen.getByRole('dialog');
  expect(within(dialog).queryByRole('button',{name:'Carte 1 · 0 faute'})).toBeNull();
@@ -105,7 +106,8 @@ it('poste C : corrige la carte d’un élève avant de recevoir ses chronos',asy
  fireEvent.click(within(dialog).getByRole('button',{name:'Carte 3'}));
  fireEvent.click(within(dialog).getByRole('button',{name:'Carte 2 · 2 fautes'}));
  fireEvent.click(within(dialog).getByRole('button',{name:'Carte 3 · 0 faute'}));
- fireEvent.click(within(dialog).getByRole('button',{name:'Enregistrer les cartes'}));
+ expect(within(dialog).queryByRole('button',{name:/élève suivant/i})).toBeNull();
+ fireEvent.click(within(dialog).getByRole('button',{name:'Enregistrer'}));
  await waitFor(async()=>expect((await loadWorkspace()).data.offlineCorrections?.some(c=>c.studentId==='a'&&c.courseId===session.courseIds[1]&&c.errors===2)).toBe(true));
  expect((await loadWorkspace()).data.offlineCorrections?.some(c=>c.studentId==='a'&&c.courseId===session.courseIds[2]&&c.errors===0)).toBe(true);
  expect((await loadWorkspace()).data.runs.filter(r=>r.sessionId===session.id)).toHaveLength(0);
