@@ -9,7 +9,7 @@ import {reset,mutate,loadWorkspace} from '../src/services/storage';
 import {emptyData} from '../src/domain/demo';
 import {createClass,addClassStudents,createLesson,startCommands} from '../src/domain/classroom';
 import {apply} from '../src/domain/engine';
-vi.mock('../src/services/clock',()=>({now:()=>Date.now(),drift:()=>0,setServerOffset:vi.fn()}));
+vi.mock('../src/services/clock',()=>({now:()=>Date.now(),drift:()=>0,resetDriftReference:vi.fn(),setServerOffset:vi.fn()}));
 beforeAll(()=>{window.scrollTo=vi.fn();HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};});
 beforeEach(async()=>{localStorage.clear();sessionStorage.clear();await reset();});afterEach(()=>{cleanup();vi.useRealTimers();});
 async function setup(post?:'A'|'B',kiosk=false,withRun=false){
@@ -33,6 +33,7 @@ it('laisse effacer les nombres et donne une minute de préparation avant la prem
  vi.useFakeTimers({toFake:['Date','setInterval','clearInterval']});fireEvent.click(screen.getByRole('button',{name:'Lancer les vagues'}));expect(screen.getByRole('timer').textContent).toContain('01:00');expect(screen.queryByRole('button',{name:'Corriger un départ'})).toBeNull();
  await act(async()=>{await vi.advanceTimersByTimeAsync(59000);});expect((await loadWorkspace()).data.runs.filter(r=>r.sessionId===session.id)).toHaveLength(0);
  await act(async()=>{await vi.advanceTimersByTimeAsync(1200);});await waitFor(async()=>expect((await loadWorkspace()).data.runs.filter(r=>r.sessionId===session.id)).toHaveLength(1));fireEvent.click(screen.getByRole('button',{name:'Suspendre'}));expect(screen.getByRole('button',{name:'Corriger un départ'})).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Démarrer la vague maintenant'}));await waitFor(async()=>expect((await loadWorkspace()).data.runs.filter(r=>r.sessionId===session.id)).toHaveLength(2));
 });
 it('annule uniquement un départ accidentel, libère la carte et permet de le rétablir',async()=>{
  await setup('A',false,true);fireEvent.click(screen.getByRole('button',{name:'Corriger un départ'}));

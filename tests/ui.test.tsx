@@ -8,7 +8,7 @@ import App from '../src/App';
 import {Provider} from '../src/store';
 import {reset,loadWorkspace,mutate} from '../src/services/storage';
 import {addClassStudents,createClass,createLesson} from '../src/domain/classroom';
-vi.mock('../src/services/clock',()=>({now:()=>Date.now(),drift:()=>0,setServerOffset:vi.fn()}));
+vi.mock('../src/services/clock',()=>({now:()=>Date.now(),drift:()=>0,resetDriftReference:vi.fn(),setServerOffset:vi.fn()}));
 vi.mock('../src/services/download',()=>({download:vi.fn()}));
 beforeAll(()=>{window.scrollTo=vi.fn();HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};});
 beforeEach(async()=>{localStorage.clear();sessionStorage.clear();await reset();});
