@@ -1,7 +1,8 @@
+import {fitGrid} from '../domain/fitGrid';
 import {referenceForCourse,canScanCourse} from '../domain/correctionModels';
 import {PunchScanner} from '../components/PunchScanner';
 
-import {useState,type CSSProperties} from 'react';
+import {useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {Check,CheckCircle2,Clock3,Map,Search,Users,Pencil} from 'lucide-react';
 import {useStore} from '../store';
 import {alphabeticalStudents,teacherNumbers} from '../domain/offline';
@@ -40,6 +41,21 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
  const completeCount=students.filter(p=>isComplete(p.id)).length;
  const displayed=students.filter(p=>(labels.get(p.id)?.toLowerCase().includes(search.toLowerCase())||String(numbers[p.id])===search.trim())&&
   (queueView==='pending'?hasPending(p.id)||(manual&&cardsFor(p.id).length===0):queueView==='corrected'?isComplete(p.id):manual||cardsFor(p.id).length>0));
+ const pupilGrid=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  const grid=pupilGrid.current;
+  if(!grid)return;
+  const fit=()=>{
+   const layout=fitGrid(grid.clientWidth-4,grid.clientHeight-4,displayed.length);
+   grid.style.setProperty('--pupil-columns',String(layout.columns));
+   grid.style.setProperty('--pupil-rows',String(layout.rows));
+   grid.style.setProperty('--pupil-name-size',Math.min(32,Math.max(15,Math.min(layout.tileWidth/8,layout.tileHeight/3)))+'px');
+  };
+  fit();
+  const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(fit);
+  observer?.observe(grid);
+  return ()=>observer?.disconnect();
+ },[displayed.length]);
  const waitingForTransfer=manual||!runs.length||!!s.offline?.groupB?.length&&s.offline.importedPosts?.length===1;
  const currentErrors=(course:Course)=>drafts[course.id]??byCard(studentId,course.id)?.errors??byRun(studentId,course.id)?.errors??0;
  const [unfinished,setUnfinished]=useState<Record<string,Record<string,number>>>({});
@@ -87,7 +103,7 @@ export function OfflineCorrectionBoard({session}:{session:Session}){
   {!runs.length&&!corrections.length&&!manual&&<div className="c-pending-hint"><button type="button" className="button" onClick={()=>{setManual(true);setQueueView('all');}}>Corriger un carton avant transfert</button></div>}
   {(runs.length>0||corrections.length>0)&&!manual&&<button type="button" className="text-button c-manual-toggle" onClick={()=>{setManual(true);setQueueView('all');}}>Corriger un carton avant réception de son chrono</button>}
   {manual&&<button type="button" className="text-button c-manual-toggle" onClick={()=>setManual(false)}>Afficher seulement les passages chronométrés</button>}
-  <div className="c-pupil-board direct-pupils">{displayed.map(p=>{
+  <div ref={pupilGrid} className="c-pupil-board direct-pupils">{displayed.map(p=>{
    const cards=cardsFor(p.id),done=cards.filter(c=>corrected.has(`${p.id}:${c.id}`)).length;
    return <button type="button" key={p.id} className={done===cards.length&&cards.length?'c-student-tile complete':'c-student-tile'} onClick={()=>choose(p.id)}
     aria-label={`Corriger ${labels.get(p.id)}`}>

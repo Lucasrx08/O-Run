@@ -234,3 +234,14 @@
  .wave-focus .wave-actions { display:flex; flex-wrap:wrap; justify-content:center; }
  .wave-focus .wave-focus-head { flex-wrap:wrap; }
 }
+
+@media (min-width:700px) {
+ .app .c-results .c-correction-new {display:flex;flex-direction:column;flex:1;min-height:0}
+ .app .c-results .direct-pupils {
+  grid-template-columns:repeat(var(--pupil-columns,5),minmax(0,1fr));
+  grid-template-rows:repeat(var(--pupil-rows,1),minmax(0,1fr));
+  align-content:stretch;
+ }
+ .app .c-results .direct-pupils .c-student-tile {min-height:0;align-self:stretch}
+ .app .c-results .direct-pupils .c-student-tile>strong {font-size:var(--pupil-name-size,20px)}
+}
